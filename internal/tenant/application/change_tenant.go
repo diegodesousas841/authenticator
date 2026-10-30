@@ -26,7 +26,7 @@ func NewRenameTenant(tenants TenantUpdater, clock Clock) *RenameTenant {
 }
 
 // Execute grava o nome novo. Devolve domain.ErrInvalidName,
-// domain.ErrInvalidID ou ErrTenantNotFound, embrulhados.
+// domain.ErrInvalidID, ErrTenantNotFound ou ErrTenantConflict, embrulhados.
 func (uc *RenameTenant) Execute(ctx context.Context, in RenameTenantInput) (TenantOutput, error) {
 	name, err := domain.NewName(in.Name)
 	if err != nil {
@@ -55,7 +55,7 @@ func NewDisableTenant(tenants TenantUpdater, clock Clock) *DisableTenant {
 }
 
 // Execute desativa o tenant; num já desativado, não grava nada. Devolve
-// domain.ErrInvalidID ou ErrTenantNotFound, embrulhados.
+// domain.ErrInvalidID, ErrTenantNotFound ou ErrTenantConflict, embrulhados.
 func (uc *DisableTenant) Execute(ctx context.Context, in ChangeTenantStatusInput) (TenantOutput, error) {
 	return changeTenant(ctx, uc.tenants, uc.clock, in.ID, func(tenant *domain.Tenant, now time.Time) {
 		tenant.Disable(now)
@@ -74,7 +74,7 @@ func NewEnableTenant(tenants TenantUpdater, clock Clock) *EnableTenant {
 }
 
 // Execute reativa o tenant; num já ativo, não grava nada. Devolve
-// domain.ErrInvalidID ou ErrTenantNotFound, embrulhados.
+// domain.ErrInvalidID, ErrTenantNotFound ou ErrTenantConflict, embrulhados.
 func (uc *EnableTenant) Execute(ctx context.Context, in ChangeTenantStatusInput) (TenantOutput, error) {
 	return changeTenant(ctx, uc.tenants, uc.clock, in.ID, func(tenant *domain.Tenant, now time.Time) {
 		tenant.Enable(now)
@@ -83,6 +83,8 @@ func (uc *EnableTenant) Execute(ctx context.Context, in ChangeTenantStatusInput)
 
 // changeTenant lê o tenant rawID, aplica change e grava, só se change mudou
 // algo. As mudanças de status são idempotentes, e repetir uma não deve gravar.
+// A gravação exige o UpdatedAt lido, para que duas mudanças simultâneas não se
+// sobrescrevam: um Rename não pode reativar um tenant desativado no meio.
 func changeTenant(
 	ctx context.Context, tenants TenantUpdater, clock Clock, rawID string, change func(*domain.Tenant, time.Time),
 ) (TenantOutput, error) {
@@ -100,7 +102,7 @@ func changeTenant(
 	if tenant == before {
 		return toTenantOutput(tenant), nil
 	}
-	if err := tenants.Update(ctx, tenant); err != nil {
+	if err := tenants.Update(ctx, tenant, before.UpdatedAt); err != nil {
 		return TenantOutput{}, fmt.Errorf("alterando tenant %s: %w", id, err)
 	}
 	return toTenantOutput(tenant), nil

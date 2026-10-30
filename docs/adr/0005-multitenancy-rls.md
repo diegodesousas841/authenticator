@@ -46,10 +46,11 @@ Banco único, com `tenant_id` em toda tabela de tenant, protegida por Row-Level 
   ALTER TABLE users ENABLE ROW LEVEL SECURITY;
   ALTER TABLE users FORCE ROW LEVEL SECURITY;
   CREATE POLICY tenant_isolation ON users
-    USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
-    WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+    USING (tenant_id = (SELECT nullif(current_setting('app.tenant_id', true), '')::uuid))
+    WITH CHECK (tenant_id = (SELECT nullif(current_setting('app.tenant_id', true), '')::uuid));
   ```
   - O `nullif` é necessário porque, depois de uma transação que usou `set_config` local, a variável volta como `''`. Sem tenant definido, a comparação dá `NULL` e nenhuma linha passa.
+  - O subselect faz o Postgres calcular a expressão uma vez por query, como um parâmetro, e não uma vez por linha. Os índices das tabelas de tenant começam por `tenant_id`, para que a política use o índice.
 - **Papéis do banco:**
   - `cmd/migrate` conecta com o papel dono das tabelas;
   - os demais entrypoints conectam com um papel só de DML, sem `SUPERUSER` nem `BYPASSRLS`;
@@ -59,6 +60,7 @@ Banco único, com `tenant_id` em toda tabela de tenant, protegida por Row-Level 
   - o tenant segue explícito nas portas, por exemplo `Users.FindByEmail(ctx, tenantID, email)`;
   - nada viaja escondido no `context.Context`, conforme a regra do domínio no [`AGENTS.md`](../../AGENTS.md) de receber os valores como parâmetro.
 - **Transação por operação:** um helper em `internal/platform/postgres` abre a transação, executa `SELECT set_config('app.tenant_id', $1, true)` e roda a função do adaptador. O `true` limita a variável à transação, e a conexão volta limpa ao pool. `SET` de sessão é proibido.
+- **Nada lento dentro da transação:** a conexão fica presa enquanto a transação dura. Hash de senha (argon2id), assinatura de token e chamadas externas rodam fora dela: o adaptador lê ou grava, e o caso de uso faz o resto.
 - **Tabela global:** `tenants` é a única tabela sem RLS, porque o slug é resolvido antes de se conhecer o tenant. Só o contexto `tenant` a acessa.
 
 ## Consequências

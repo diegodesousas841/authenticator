@@ -1,0 +1,15 @@
+# Binários e artefatos de build
+/bin/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Ambiente local
+.env
+.env.*
+!.env.example
+
+# Editores e SO
+.idea/
+.DS_Store

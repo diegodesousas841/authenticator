@@ -1,0 +1,52 @@
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: .devcontainer/Dockerfile
+      args:
+        USER_UID: ${USER_UID:-1000}
+        USER_GID: ${USER_GID:-1000}
+    # init: o `sleep infinity` responde ao SIGTERM e o container para na hora.
+    init: true
+    working_dir: /workspace
+    environment:
+      DEV_CONTAINER: "1"
+      DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable
+    # Porta do entrypoint api (HTTP_ADDR padrão :8080). Publicada no `make up`
+    # e no `make run`.
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    volumes:
+      - .:/workspace
+      - go-mod-cache:/go/pkg/mod
+      - cache:/home/dev/.cache
+    # `docker compose run` e `up --wait` sobem o banco junto e esperam o
+    # healthcheck: todo comando do Makefile, inclusive no CI, já o encontra pronto.
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sleep infinity
+
+  postgres:
+    image: postgres:18.6-trixie
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    # Publicada para clientes SQL no host (psql, DBeaver, ...).
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    # A partir da 18, a imagem guarda os dados em /var/lib/postgresql/<versão>/,
+    # e o volume vai no diretório pai.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  go-mod-cache:
+  cache:
+  pgdata:

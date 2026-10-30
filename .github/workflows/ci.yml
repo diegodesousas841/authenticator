@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  # Sem filtro de base: PRs de camadas de uma stack apontam para a camada de baixo.
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Um push novo no mesmo PR (ou na main) cancela a execução anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Nome fixo do projeto compose: a imagem construída abaixo vira `ci-dev`,
+      # que é a que o `docker compose run` procura.
+      COMPOSE_PROJECT_NAME: ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: UID/GID do runner
+        id: user
+        run: |
+          echo "uid=$(id -u)" >> "$GITHUB_OUTPUT"
+          echo "gid=$(id -g)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Constrói o ambiente de desenvolvimento (com cache)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: .devcontainer/Dockerfile
+          build-args: |
+            USER_UID=${{ steps.user.outputs.uid }}
+            USER_GID=${{ steps.user.outputs.gid }}
+          tags: ci-dev
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: make check
+        run: docker compose run --rm dev make check

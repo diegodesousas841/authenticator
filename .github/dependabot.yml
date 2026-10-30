@@ -1,0 +1,31 @@
+version: 2
+updates:
+  # tools/ fica de fora: o Dependabot não suporta a diretiva `tool` do Go
+  # (dependabot-core#12050). Use `make tools-update`.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go-modules:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /.devcontainer
+    schedule:
+      interval: weekly
+
+  # Imagem do postgres no compose.yaml. Uma major nova entra só depois da versão
+  # final: feche PRs para releases candidatas (19rc1-trixie, ...).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

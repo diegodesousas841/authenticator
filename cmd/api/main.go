@@ -1,0 +1,110 @@
+// Command api é o entrypoint do servidor HTTP.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/httpserver"
+	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres"
+)
+
+// serviceName identifica o processo nos logs. O `make rename` o substitui.
+const serviceName = "go-scaffold-ai-ready"
+
+const defaultAddr = ":8080"
+
+type config struct {
+	Addr            string
+	ShutdownTimeout time.Duration
+	DatabaseURL     string
+}
+
+func main() {
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("servico", serviceName, "entrypoint", "api")
+	if err := run(logger, os.Getenv); err != nil {
+		logger.Error("encerrando com erro", "erro", err)
+		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger, getenv func(string) string) error {
+	cfg, err := loadConfig(getenv)
+	if err != nil {
+		return err
+	}
+
+	// Depois do primeiro sinal, signal.Stop devolve o comportamento padrão:
+	// um segundo Ctrl+C mata o processo sem esperar o shutdown.
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(signals)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case sig := <-signals:
+			signal.Stop(signals)
+			logger.Info("sinal recebido, iniciando shutdown", "sinal", sig.String(), "prazo", cfg.ShutdownTimeout.String())
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+
+	// O defer fecha o pool só depois do shutdown do servidor, quando as
+	// requisições em andamento já terminaram de usar o banco.
+	pool, err := postgres.Open(ctx, postgres.Config{URL: cfg.DatabaseURL})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	srv := httpserver.New(httpserver.Config{Addr: cfg.Addr, ShutdownTimeout: cfg.ShutdownTimeout}, newRouter(pool))
+	logger.Info("servidor HTTP iniciando", "addr", cfg.Addr)
+	if err := srv.Run(ctx); err != nil {
+		return err
+	}
+	logger.Info("shutdown concluído")
+	return nil
+}
+
+func loadConfig(getenv func(string) string) (config, error) {
+	cfg := config{Addr: defaultAddr, ShutdownTimeout: httpserver.DefaultShutdownTimeout, DatabaseURL: getenv("DATABASE_URL")}
+	if cfg.DatabaseURL == "" {
+		return config{}, errors.New("DATABASE_URL é obrigatório")
+	}
+	if addr := getenv("HTTP_ADDR"); addr != "" {
+		cfg.Addr = addr
+	}
+	if raw := getenv("HTTP_SHUTDOWN_TIMEOUT"); raw != "" {
+		timeout, err := time.ParseDuration(raw)
+		if err != nil {
+			return config{}, fmt.Errorf("HTTP_SHUTDOWN_TIMEOUT inválido: %w", err)
+		}
+		if timeout <= 0 {
+			return config{}, errors.New("HTTP_SHUTDOWN_TIMEOUT precisa ser positivo")
+		}
+		cfg.ShutdownTimeout = timeout
+	}
+	return cfg, nil
+}
+
+// newRouter monta as rotas do entrypoint. Cada contexto entra como um módulo,
+// vindo de internal/<contexto>/bootstrap/api: newRouter(pool,
+// <contexto>api.Module(deps)), com deps := app.Deps{...} (veja ADR 0004). db é
+// o pool do banco, verificado pelo /readyz.
+func newRouter(db httpserver.Pinger, modules ...httpserver.Module) http.Handler {
+	r := httpserver.NewRouter()
+	r.Get("/healthz", httpserver.Health)
+	r.Get("/readyz", httpserver.Ready(db))
+	httpserver.Mount(r, modules...)
+	return r
+}

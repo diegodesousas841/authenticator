@@ -61,11 +61,38 @@ func TestTenantsUpdateSavesNameAndStatus(t *testing.T) {
 	later := createdAt.Add(time.Hour)
 	acme.Rename(mustName(t, "Acme Brasil"), later)
 	acme.Disable(later)
-	if err := tenants.Update(t.Context(), acme); err != nil {
+	if err := tenants.Update(t.Context(), acme, createdAt); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 	if got, err := tenants.FindByID(t.Context(), acme.ID); err != nil || got != acme {
 		t.Errorf("FindByID depois de Update = %+v, %v; quer %+v", got, err, acme)
+	}
+}
+
+// Outra gravação desativou o tenant depois da leitura: o Update que parte da
+// leitura antiga não pode reativá-lo.
+func TestTenantsUpdateRejectsStaleTenant(t *testing.T) {
+	t.Parallel()
+
+	tenants := tenantpg.NewTenants(migratedAppPool(t))
+	read := newTenant(t, "0b6f3c2e-6d0a-4a39-9d43-6a1f0e3c8a01", "acme")
+	if err := tenants.Create(t.Context(), read); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	disabled := read
+	disabled.Disable(createdAt.Add(time.Hour))
+	if err := tenants.Update(t.Context(), disabled, read.UpdatedAt); err != nil {
+		t.Fatalf("Update do Disable: %v", err)
+	}
+
+	renamed := read
+	renamed.Rename(mustName(t, "Acme Brasil"), createdAt.Add(2*time.Hour))
+	if err := tenants.Update(t.Context(), renamed, read.UpdatedAt); !errors.Is(err, application.ErrTenantConflict) {
+		t.Errorf("Update com leitura antiga = %v, quer ErrTenantConflict", err)
+	}
+	if got, err := tenants.FindByID(t.Context(), read.ID); err != nil || got != disabled {
+		t.Errorf("FindByID = %+v, %v; quer o tenant desativado, %+v", got, err, disabled)
 	}
 }
 
@@ -81,7 +108,7 @@ func TestTenantsReportUnknownTenant(t *testing.T) {
 	if _, err := tenants.FindBySlug(t.Context(), unknown.Slug); !errors.Is(err, application.ErrTenantNotFound) {
 		t.Errorf("FindBySlug = %v, quer ErrTenantNotFound", err)
 	}
-	if err := tenants.Update(t.Context(), unknown); !errors.Is(err, application.ErrTenantNotFound) {
+	if err := tenants.Update(t.Context(), unknown, unknown.UpdatedAt); !errors.Is(err, application.ErrTenantNotFound) {
 		t.Errorf("Update = %v, quer ErrTenantNotFound", err)
 	}
 }

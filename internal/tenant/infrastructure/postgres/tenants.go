@@ -52,19 +52,36 @@ func (r *Tenants) Create(ctx context.Context, tenant domain.Tenant) error {
 }
 
 // Update grava nome, status e data de atualização; slug e criação não mudam.
-// Devolve application.ErrTenantNotFound se o tenant não existe.
-func (r *Tenants) Update(ctx context.Context, tenant domain.Tenant) error {
+// Só grava se o updated_at no banco ainda for expectedUpdatedAt, o valor lido
+// antes da mudança. Devolve application.ErrTenantNotFound se o tenant não
+// existe e application.ErrTenantConflict se outra gravação o alterou.
+func (r *Tenants) Update(ctx context.Context, tenant domain.Tenant, expectedUpdatedAt time.Time) error {
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE tenants SET name = $2, status = $3, updated_at = $4 WHERE id = $1`,
-		tenant.ID.String(), tenant.Name.String(), string(tenant.Status), tenant.UpdatedAt,
+		`UPDATE tenants SET name = $2, status = $3, updated_at = $4 WHERE id = $1 AND updated_at = $5`,
+		tenant.ID.String(), tenant.Name.String(), string(tenant.Status), tenant.UpdatedAt, expectedUpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("atualizando tenant %s: %w", tenant.ID, err)
 	}
 	if tag.RowsAffected() == 0 {
-		return application.ErrTenantNotFound
+		return r.missingOrConflict(ctx, tenant.ID)
 	}
 	return nil
+}
+
+// missingOrConflict explica um Update que não achou a linha. Tenants nunca são
+// apagados, então a linha que existe agora já existia no Update: o que falhou
+// foi o updated_at.
+func (r *Tenants) missingOrConflict(ctx context.Context, id domain.ID) error {
+	var exists bool
+	err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM tenants WHERE id = $1)`, id.String()).Scan(&exists)
+	if err != nil {
+		return fmt.Errorf("conferindo tenant %s: %w", id, err)
+	}
+	if !exists {
+		return application.ErrTenantNotFound
+	}
+	return application.ErrTenantConflict
 }
 
 // FindByID devolve o tenant id. Devolve application.ErrTenantNotFound se não

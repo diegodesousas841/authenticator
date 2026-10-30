@@ -57,7 +57,9 @@ func NewDisableTenant(tenants TenantUpdater, clock Clock) *DisableTenant {
 // Execute desativa o tenant; num já desativado, não grava nada. Devolve
 // domain.ErrInvalidID ou ErrTenantNotFound, embrulhados.
 func (uc *DisableTenant) Execute(ctx context.Context, in ChangeTenantStatusInput) (TenantOutput, error) {
-	return changeTenant(ctx, uc.tenants, uc.clock, in.ID, (*domain.Tenant).Disable)
+	return changeTenant(ctx, uc.tenants, uc.clock, in.ID, func(tenant *domain.Tenant, now time.Time) {
+		tenant.Disable(now)
+	})
 }
 
 // EnableTenant reativa um tenant desativado.
@@ -74,7 +76,9 @@ func NewEnableTenant(tenants TenantUpdater, clock Clock) *EnableTenant {
 // Execute reativa o tenant; num já ativo, não grava nada. Devolve
 // domain.ErrInvalidID ou ErrTenantNotFound, embrulhados.
 func (uc *EnableTenant) Execute(ctx context.Context, in ChangeTenantStatusInput) (TenantOutput, error) {
-	return changeTenant(ctx, uc.tenants, uc.clock, in.ID, (*domain.Tenant).Enable)
+	return changeTenant(ctx, uc.tenants, uc.clock, in.ID, func(tenant *domain.Tenant, now time.Time) {
+		tenant.Enable(now)
+	})
 }
 
 // changeTenant lê o tenant rawID, aplica change e grava, só se change mudou

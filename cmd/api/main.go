@@ -12,8 +12,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diegodesousas841/authenticator/internal/platform/app"
 	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
+	tenantapi "github.com/diegodesousas841/authenticator/internal/tenant/bootstrap/api"
 )
 
 // serviceName identifica o processo nos logs. O `make rename` o substitui.
@@ -67,7 +69,11 @@ func run(logger *slog.Logger, getenv func(string) string) error {
 	}
 	defer pool.Close()
 
-	srv := httpserver.New(httpserver.Config{Addr: cfg.Addr, ShutdownTimeout: cfg.ShutdownTimeout}, newRouter(pool))
+	deps := app.Deps{Logger: logger, DB: pool}
+	router := newRouter(pool,
+		tenantapi.Module(deps),
+	)
+	srv := httpserver.New(httpserver.Config{Addr: cfg.Addr, ShutdownTimeout: cfg.ShutdownTimeout}, router)
 	logger.Info("servidor HTTP iniciando", "addr", cfg.Addr)
 	if err := srv.Run(ctx); err != nil {
 		return err

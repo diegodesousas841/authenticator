@@ -67,6 +67,7 @@ var errorStatuses = []struct {
 	{application.ErrInvalidPagination, http.StatusBadRequest, "invalid_pagination"},
 	{application.ErrSlugTaken, http.StatusConflict, "slug_taken"},
 	{application.ErrTenantNotFound, http.StatusNotFound, "tenant_not_found"},
+	{application.ErrTenantConflict, http.StatusConflict, "tenant_conflict"},
 	// Um ID malformado na URL nunca identificou um tenant.
 	{domain.ErrInvalidID, http.StatusNotFound, "tenant_not_found"},
 }

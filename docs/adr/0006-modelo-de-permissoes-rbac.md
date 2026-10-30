@@ -1,6 +1,6 @@
 # ADR 0006: permissões em RBAC por tenant
 
-- **Status:** proposta
+- **Status:** aceita
 - **Data:** 2026-10-30
 
 ## Contexto

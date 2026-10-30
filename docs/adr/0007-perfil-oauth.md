@@ -1,6 +1,6 @@
 # ADR 0007: perfil OAuth 2.1 e OIDC, implementado sobre primitivas criptográficas
 
-- **Status:** proposta
+- **Status:** aceita
 - **Data:** 2026-10-30
 
 ## Contexto

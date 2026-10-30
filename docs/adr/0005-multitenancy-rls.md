@@ -1,6 +1,6 @@
 # ADR 0005: multitenancy com `tenant_id` e Row-Level Security
 
-- **Status:** proposta
+- **Status:** aceita
 - **Data:** 2026-10-30
 
 ## Contexto

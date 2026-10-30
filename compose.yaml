@@ -11,7 +11,10 @@ services:
     working_dir: /workspace
     environment:
       DEV_CONTAINER: "1"
-      DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable
+      # O papel da aplicação, sujeito ao Row-Level Security (ADR 0005).
+      DATABASE_URL: postgres://authenticator_app:authenticator_app@postgres:5432/app?sslmode=disable
+      # O papel dono das tabelas: cmd/migrate e criação dos bancos de teste.
+      MIGRATE_DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable
     # Porta do entrypoint api (HTTP_ADDR padrão :8080). Publicada no `make up`
     # e no `make run`.
     ports:
@@ -38,8 +41,10 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     # A partir da 18, a imagem guarda os dados em /var/lib/postgresql/<versão>/,
     # e o volume vai no diretório pai.
+    # O init script cria o papel da aplicação, só quando o volume é novo.
     volumes:
       - pgdata:/var/lib/postgresql
+      - ./.devcontainer/postgres/app-role.sql:/docker-entrypoint-initdb.d/app-role.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d app"]
       interval: 2s

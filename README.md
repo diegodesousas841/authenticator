@@ -50,7 +50,16 @@ make check    # antes de commit/PR
 make migrate  # aplica as migrações de migrations/ no banco local
 ```
 
-Todo comando do `make` sobe também o Postgres do compose e espera ele ficar pronto. Dentro do container, `DATABASE_URL` aponta para ele. Os dados ficam no volume `pgdata`, que só o `make clean` apaga.
+Todo comando do `make` sobe também o Postgres do compose e espera ele ficar pronto. Os dados ficam no volume `pgdata`, que só o `make clean` apaga.
+
+Dentro do container, duas URLs apontam para o banco, cada uma com um papel (veja o [ADR 0005](docs/adr/0005-multitenancy-rls.md)):
+
+| Variável | Papel | Quem usa |
+|---|---|---|
+| `DATABASE_URL` | `authenticator_app`, sem `SUPERUSER` nem `BYPASSRLS`: o Row-Level Security vale | `cmd/api` e os testes que conectam como a aplicação (`postgrestest.AppURL`) |
+| `MIGRATE_DATABASE_URL` | `app`, dono das tabelas | `cmd/migrate` e a criação dos bancos de teste (`postgrestest.URL`) |
+
+O papel `authenticator_app` nasce do `.devcontainer/postgres/app-role.sql`, que o Postgres só roda quando o volume é criado. Num volume anterior a ele, rode `make clean` uma vez. Fora do compose, a infraestrutura cria o papel antes da primeira migração.
 
 As regras de trabalho (branches, tamanho de PR, stacks, arquitetura, ferramentas e travas) estão no [`AGENTS.md`](AGENTS.md). Ele é a fonte da verdade para pessoas e agentes.
 

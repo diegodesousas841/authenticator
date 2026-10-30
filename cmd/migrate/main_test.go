@@ -20,7 +20,7 @@ const testURL = "postgres://postgres:5432/app"
 func TestLoadConfigUsesDefaults(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := loadConfig(env(map[string]string{"DATABASE_URL": testURL}))
+	cfg, err := loadConfig(env(map[string]string{"MIGRATE_DATABASE_URL": testURL}))
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestLoadConfigUsesDefaults(t *testing.T) {
 func TestLoadConfigReadsShutdownTimeout(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := loadConfig(env(map[string]string{"DATABASE_URL": testURL, "MIGRATE_SHUTDOWN_TIMEOUT": "3s"}))
+	cfg, err := loadConfig(env(map[string]string{"MIGRATE_DATABASE_URL": testURL, "MIGRATE_SHUTDOWN_TIMEOUT": "3s"}))
 	if err != nil || cfg.ShutdownTimeout != 3*time.Second {
 		t.Errorf("loadConfig() = %+v, %v; quer 3s", cfg, err)
 	}
@@ -42,7 +42,7 @@ func TestLoadConfigRequiresDatabaseURL(t *testing.T) {
 	t.Parallel()
 
 	if _, err := loadConfig(env(nil)); err == nil {
-		t.Error("loadConfig sem DATABASE_URL deveria falhar")
+		t.Error("loadConfig sem MIGRATE_DATABASE_URL deveria falhar")
 	}
 }
 
@@ -50,7 +50,7 @@ func TestLoadConfigRejectsInvalidShutdownTimeout(t *testing.T) {
 	t.Parallel()
 
 	for _, value := range []string{"dez", "0s", "-1s"} {
-		getenv := env(map[string]string{"DATABASE_URL": testURL, "MIGRATE_SHUTDOWN_TIMEOUT": value})
+		getenv := env(map[string]string{"MIGRATE_DATABASE_URL": testURL, "MIGRATE_SHUTDOWN_TIMEOUT": value})
 		if _, err := loadConfig(getenv); err == nil {
 			t.Errorf("MIGRATE_SHUTDOWN_TIMEOUT=%q deveria ser rejeitado", value)
 		}
@@ -90,7 +90,7 @@ func TestParseCommand(t *testing.T) {
 func TestRunUpAndStatus(t *testing.T) {
 	t.Parallel()
 
-	getenv := env(map[string]string{"DATABASE_URL": postgrestest.URL(t)})
+	getenv := env(map[string]string{"MIGRATE_DATABASE_URL": postgrestest.URL(t)})
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	if err := run(logger, io.Discard, getenv, []string{"up"}); err != nil {

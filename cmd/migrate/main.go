@@ -160,9 +160,9 @@ func parseCommand(args []string) (command, error) {
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
-	cfg := config{DatabaseURL: getenv("DATABASE_URL"), ShutdownTimeout: migrate.DefaultShutdownTimeout}
+	cfg := config{DatabaseURL: getenv("MIGRATE_DATABASE_URL"), ShutdownTimeout: migrate.DefaultShutdownTimeout}
 	if cfg.DatabaseURL == "" {
-		return config{}, errors.New("DATABASE_URL é obrigatório")
+		return config{}, errors.New("MIGRATE_DATABASE_URL é obrigatório")
 	}
 	if raw := getenv("MIGRATE_SHUTDOWN_TIMEOUT"); raw != "" {
 		timeout, err := time.ParseDuration(raw)

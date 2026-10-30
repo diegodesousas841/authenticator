@@ -1,5 +1,7 @@
 // Package postgrestest cria bancos descartáveis para os testes de integração,
-// no Postgres apontado por DATABASE_URL (o serviço postgres do compose).
+// no Postgres do compose. MIGRATE_DATABASE_URL é o papel dono, que cria os
+// bancos e as tabelas; DATABASE_URL é o papel da aplicação, sujeito ao
+// Row-Level Security (veja docs/adr/0005-multitenancy-rls.md).
 package postgrestest
 
 import (
@@ -21,18 +23,12 @@ const (
 
 // URL cria um banco vazio e devolve a URL dele. Cada chamada tem o próprio
 // banco, então testes paralelos e em ordem aleatória não se enxergam. O banco
-// é apagado ao fim do teste. Sem DATABASE_URL, o teste é pulado.
+// é apagado ao fim do teste. A URL usa o papel dono; para conectar como a
+// aplicação, passe-a a AppURL. Sem MIGRATE_DATABASE_URL, o teste é pulado.
 func URL(t testing.TB) string {
 	t.Helper()
 
-	base := os.Getenv("DATABASE_URL")
-	if base == "" {
-		t.Skip("DATABASE_URL vazio: o teste precisa do postgres do compose")
-	}
-	parsed, err := url.Parse(base)
-	if err != nil {
-		t.Fatalf("DATABASE_URL precisa estar no formato de URL: %v", err)
-	}
+	base, parsed := envURL(t, "MIGRATE_DATABASE_URL")
 
 	name := "test_" + randomSuffix(t)
 	exec(t.Context(), t, base, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize())
@@ -45,6 +41,34 @@ func URL(t testing.TB) string {
 
 	parsed.Path = "/" + name
 	return parsed.String()
+}
+
+// AppURL devolve dbURL com as credenciais do papel da aplicação, lidas de
+// DATABASE_URL. Sem DATABASE_URL, o teste é pulado.
+func AppURL(t testing.TB, dbURL string) string {
+	t.Helper()
+
+	_, app := envURL(t, "DATABASE_URL")
+	parsed, err := url.Parse(dbURL)
+	if err != nil {
+		t.Fatalf("URL do banco de teste inválida: %v", err)
+	}
+	parsed.User = app.User
+	return parsed.String()
+}
+
+func envURL(t testing.TB, name string) (string, *url.URL) {
+	t.Helper()
+
+	raw := os.Getenv(name)
+	if raw == "" {
+		t.Skip(name + " vazio: o teste precisa do postgres do compose")
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("%s precisa estar no formato de URL: %v", name, err)
+	}
+	return raw, parsed
 }
 
 func randomSuffix(t testing.TB) string {

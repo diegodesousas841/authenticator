@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres/postgrestest"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres/postgrestest"
 )
 
 func TestURLCreatesDatabaseDroppedAfterTest(t *testing.T) {

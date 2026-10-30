@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres"
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres/postgrestest"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres/postgrestest"
 )
 
 // waitTimeout limita as esperas dos testes, para que um defeito no prazo de

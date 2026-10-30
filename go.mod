@@ -1,4 +1,4 @@
-module github.com/diegodesousas841/go-scaffold-ai-ready
+module github.com/diegodesousas841/authenticator
 
 go 1.27.3
 

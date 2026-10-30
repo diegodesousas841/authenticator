@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/httpserver"
+	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 )
 
 func TestRouterReadsPathParameter(t *testing.T) {

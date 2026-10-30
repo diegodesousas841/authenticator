@@ -1,4 +1,4 @@
-module github.com/diegodesousas841/go-scaffold-ai-ready/tools/gopls
+module github.com/diegodesousas841/authenticator/tools/gopls
 
 go 1.27.3
 

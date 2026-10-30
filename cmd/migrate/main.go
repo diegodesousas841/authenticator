@@ -14,13 +14,13 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres"
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres/migrate"
-	"github.com/diegodesousas841/go-scaffold-ai-ready/migrations"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres/migrate"
+	"github.com/diegodesousas841/authenticator/migrations"
 )
 
 // serviceName identifica o processo nos logs. O `make rename` o substitui.
-const serviceName = "go-scaffold-ai-ready"
+const serviceName = "authenticator"
 
 // migrationsDir é onde o create escreve, relativo à raiz do repositório, de
 // onde o make roda. As demais operações usam as migrações embutidas no binário.

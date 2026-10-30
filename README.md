@@ -1,8 +1,12 @@
-# go-scaffold-ai-ready
+# authenticator
 
-Template para começar projetos Go prontos para desenvolvimento com agentes de IA (Claude Code, Codex, Cursor) e com pessoas, seguindo as mesmas regras.
+Servidor OAuth 2.1 / OpenID Connect multitenant, para autenticar e autorizar usuários e aplicações, com permissões por papéis (RBAC) em cada tenant.
 
-## O que vem pronto
+**Estado:** em construção. As decisões de design e o roadmap ficam em `docs/`.
+
+O projeto nasceu do template [go-scaffold-ai-ready](https://github.com/diegodesousas841/go-scaffold-ai-ready) e segue as mesmas regras para pessoas e agentes de IA.
+
+## Ambiente de desenvolvimento
 
 - **Ambiente containerizado** com Go 1.27.3. Nada de Go no host: todo comando roda no container via `make`.
 - **Portão de qualidade único:** `make check` roda formatação, `go vet`, golangci-lint, testes com `-race` e govulncheck. É o mesmo comando no host, no container e no CI.
@@ -25,21 +29,16 @@ Template para começar projetos Go prontos para desenvolvimento com agentes de I
 
 Go **não** precisa estar instalado no host.
 
-## Começando um projeto novo
+## Começando
 
 ```sh
-gh repo create <org>/<projeto> --template diegodesousas841/go-scaffold-ai-ready --private --clone
-cd <projeto>
-make repo-setup                      # merge só por squash, apaga branch no merge
-git switch -c chore/bootstrap
-make rename MODULE=github.com/<org>/<projeto>
+gh repo clone diegodesousas841/authenticator
+cd authenticator
 make image
 make check
-git commit -am "chore: adapta o template ao projeto"
-git push -u origin chore/bootstrap && gh pr create --base main --fill
 ```
 
-O `make rename` troca o caminho do módulo em todos os arquivos (`go.mod`, `tools/`, `.golangci.yml`, imports) e o nome do projeto nos `main.go` de `cmd/` e no título do README.
+Se as portas 5432 ou 8080 do host já estiverem em uso (outro projeto do mesmo template, por exemplo), defina `POSTGRES_PORT` e `HTTP_PORT` antes dos comandos, por exemplo `POSTGRES_PORT=55433 HTTP_PORT=8081 make check`.
 
 ## Dia a dia
 
@@ -72,7 +71,7 @@ Makefile            todos os comandos
 compose.yaml        serviços `dev` (ambiente Go) e `postgres` (banco, porta 5432)
 ```
 
-A pasta `internal/` ainda não existe no template. As camadas, as regras de dependência e as metodologias obrigatórias (TDD, Clean Code e SOLID) estão na seção [Arquitetura](AGENTS.md#arquitetura) do `AGENTS.md`.
+As camadas, as regras de dependência e as metodologias obrigatórias (TDD, Clean Code e SOLID) estão na seção [Arquitetura](AGENTS.md#arquitetura) do `AGENTS.md`.
 
 ## Limitações conhecidas
 

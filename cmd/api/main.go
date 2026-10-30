@@ -12,12 +12,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/httpserver"
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres"
+	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
 )
 
 // serviceName identifica o processo nos logs. O `make rename` o substitui.
-const serviceName = "go-scaffold-ai-ready"
+const serviceName = "authenticator"
 
 const defaultAddr = ":8080"
 

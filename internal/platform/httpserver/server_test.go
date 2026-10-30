@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/httpserver"
+	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 )
 
 // waitTimeout limita as esperas dos testes, para que um defeito no shutdown

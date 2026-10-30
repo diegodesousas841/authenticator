@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres/migrate"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres/migrate"
 )
 
 func TestCreateNumbersFirstMigration(t *testing.T) {

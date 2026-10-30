@@ -5,7 +5,7 @@ package app
 import (
 	"log/slog"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
 )
 
 // Deps são os recursos que o processo abre uma vez e divide entre o bootstrap

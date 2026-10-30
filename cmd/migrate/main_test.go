@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres"
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres/migrate"
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres/postgrestest"
-	"github.com/diegodesousas841/go-scaffold-ai-ready/migrations"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres/migrate"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres/postgrestest"
+	"github.com/diegodesousas841/authenticator/migrations"
 )
 
 const testURL = "postgres://postgres:5432/app"

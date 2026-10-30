@@ -12,9 +12,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres"
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres/migrate"
-	"github.com/diegodesousas841/go-scaffold-ai-ready/internal/platform/postgres/postgrestest"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres/migrate"
+	"github.com/diegodesousas841/authenticator/internal/platform/postgres/postgrestest"
 )
 
 // waitTimeout limita as esperas dos testes, para que um defeito no shutdown

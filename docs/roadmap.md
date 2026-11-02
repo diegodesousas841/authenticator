@@ -38,11 +38,14 @@ O `oauth` não importa os outros contextos. Ele declara portas (`ClientAuthentic
 
 Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) roda como verificação manual.
 
+## Decisões tomadas
+
+- **API admin sem autenticação até a stack 10** (decidido na stack 1): as rotas `/admin/...` ficam abertas e só podem ser expostas em rede interna, até passarem a exigir os tokens do próprio authenticator.
+
 ## Pontos em aberto
 
 Decidir antes da stack indicada:
 
-- **Bootstrap do tenant de sistema** (stack 1): como nasce o primeiro administrador? Uma sugestão é um comando `cmd/admin` que cria o tenant de sistema e um usuário, uma única vez.
-- **Até a stack 10, a API admin fica sem autenticação** (stack 1): rodar só em rede interna, ou proteger com um token estático vindo do ambiente?
+- **Bootstrap do tenant de sistema** (stack 10, adiado da stack 1): como nasce o primeiro administrador? Uma sugestão é um comando `cmd/admin` que cria o tenant de sistema e um usuário, uma única vez.
 - **Páginas de login e consentimento** (stack 7): HTML mínimo com `html/template` servido pelo `cmd/api`, ou um frontend separado?
 - **Fluxos de conta** (depois da stack 9): verificação de e-mail, recuperação de senha e MFA exigem envio de e-mail, um contexto novo.

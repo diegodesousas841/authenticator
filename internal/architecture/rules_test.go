@@ -62,6 +62,7 @@ func TestViolation(t *testing.T) {
 		chi             = "github.com/go-chi/chi/v5"
 		pgx             = "github.com/jackc/pgx/v5"
 		goose           = "github.com/pressly/goose/v3"
+		argon2          = "golang.org/x/crypto/argon2"
 	)
 
 	tests := []struct {
@@ -151,6 +152,12 @@ func TestViolation(t *testing.T) {
 		{"goose/lock liberado no platform/postgres", "internal/platform/postgres/migrate", goose + "/lock", true},
 		{"goose proibido na infrastructure postgres", "internal/pedido/infrastructure/postgres", goose, false},
 		{"goose proibido no cmd/migrate", "cmd/migrate", goose, false},
+
+		{"argon2 liberado na infrastructure argon2", "internal/pedido/infrastructure/argon2", argon2, true},
+		{"argon2 proibido na infrastructure postgres", "internal/pedido/infrastructure/postgres", argon2, false},
+		{"argon2 proibido no bootstrap", "internal/pedido/bootstrap/api", argon2, false},
+		{"argon2 proibido no cmd/api", "cmd/api", argon2, false},
+		{"argon2 proibido no platform", "internal/platform/observability", argon2, false},
 		{"pacote fora das camadas usa tudo", "internal/architecture", pedidoInfra, true},
 	}
 	for _, tt := range tests {

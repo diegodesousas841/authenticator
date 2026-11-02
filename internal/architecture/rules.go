@@ -71,6 +71,11 @@ var restrictedThirdParty = map[string][]location{
 	"github.com/pressly/goose": {
 		{layer: layerPlatform, tech: "postgres"},
 	},
+	// Veja docs/adr/0007-perfil-oauth.md: o resto do código vê o hash de senha
+	// só pelas portas PasswordHasher e PasswordVerifier.
+	"golang.org/x/crypto/argon2": {
+		{layer: layerInfrastructure, tech: "argon2"},
+	},
 }
 
 // locate classifica um pacote pelo caminho relativo à raiz do módulo, com "/"

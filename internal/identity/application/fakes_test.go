@@ -1,8 +1,10 @@
 package application_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -69,9 +71,10 @@ func fakeHash(plaintext string) string {
 // usuário: e-mail único por tenant, ErrTenantNotFound para tenant que não
 // existe e nada visível entre tenants.
 type fakeUsers struct {
-	tenants map[string]bool
-	users   []domain.User
-	writes  int
+	tenants   map[string]bool
+	users     []domain.User
+	writes    int
+	lastLimit int
 }
 
 // newFakeUsers conhece os tenants A e B e começa com users.
@@ -91,6 +94,27 @@ func (f *fakeUsers) Create(_ context.Context, user domain.User) error {
 	}
 	f.users = append(f.users, user)
 	return nil
+}
+
+func (f *fakeUsers) FindByID(_ context.Context, tenantID domain.TenantID, id domain.UserID) (domain.User, error) {
+	for _, user := range f.users {
+		if user.TenantID == tenantID && user.ID == id {
+			return user, nil
+		}
+	}
+	return domain.User{}, application.ErrUserNotFound
+}
+
+func (f *fakeUsers) List(_ context.Context, tenantID domain.TenantID, after domain.UserID, limit int) ([]domain.User, error) {
+	f.lastLimit = limit
+	var page []domain.User
+	for _, user := range f.users {
+		if user.TenantID == tenantID && user.ID.String() > after.String() {
+			page = append(page, user)
+		}
+	}
+	slices.SortFunc(page, func(a, b domain.User) int { return cmp.Compare(a.ID.String(), b.ID.String()) })
+	return page[:min(limit, len(page))], nil
 }
 
 // user monta um usuário do tenant com o hash falso de secret.

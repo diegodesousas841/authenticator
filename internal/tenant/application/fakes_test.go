@@ -46,6 +46,9 @@ type fakeTenants struct {
 	writes    int
 	lastAfter string
 	lastLimit int
+	// afterFind, se definido, roda uma vez depois de FindByID, simulando
+	// outra requisição que grava entre a leitura e a gravação.
+	afterFind func()
 }
 
 func newFakeTenants(tenants ...domain.Tenant) *fakeTenants {
@@ -67,10 +70,14 @@ func (f *fakeTenants) Create(_ context.Context, tenant domain.Tenant) error {
 	return nil
 }
 
-func (f *fakeTenants) Update(_ context.Context, tenant domain.Tenant) error {
+func (f *fakeTenants) Update(_ context.Context, tenant domain.Tenant, expectedUpdatedAt time.Time) error {
 	f.writes++
-	if _, ok := f.byID[tenant.ID.String()]; !ok {
+	saved, ok := f.byID[tenant.ID.String()]
+	if !ok {
 		return application.ErrTenantNotFound
+	}
+	if !saved.UpdatedAt.Equal(expectedUpdatedAt) {
+		return application.ErrTenantConflict
 	}
 	f.byID[tenant.ID.String()] = tenant
 	return nil
@@ -80,6 +87,11 @@ func (f *fakeTenants) FindByID(_ context.Context, id domain.ID) (domain.Tenant, 
 	tenant, ok := f.byID[id.String()]
 	if !ok {
 		return domain.Tenant{}, application.ErrTenantNotFound
+	}
+	if f.afterFind != nil {
+		afterFind := f.afterFind
+		f.afterFind = nil
+		afterFind()
 	}
 	return tenant, nil
 }

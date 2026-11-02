@@ -18,6 +18,9 @@ var (
 	ErrSlugTaken = errors.New("slug já usado por outro tenant")
 	// ErrTenantDisabled indica um tenant que existe, mas está desativado.
 	ErrTenantDisabled = errors.New("tenant desativado")
+	// ErrTenantConflict indica um tenant que outra requisição alterou entre a
+	// leitura e a gravação.
+	ErrTenantConflict = errors.New("tenant alterado por outra requisição")
 )
 
 // TenantCreator grava tenants novos.
@@ -35,9 +38,11 @@ type TenantFinder interface {
 // TenantUpdater lê um tenant e grava as mudanças.
 type TenantUpdater interface {
 	TenantFinder
-	// Update grava tenant por cima do tenant com o mesmo ID. Devolve
-	// ErrTenantNotFound se ele não existe.
-	Update(ctx context.Context, tenant domain.Tenant) error
+	// Update grava tenant por cima do tenant com o mesmo ID, desde que o
+	// gravado ainda tenha UpdatedAt igual a expectedUpdatedAt, o valor lido
+	// antes da mudança. Devolve ErrTenantNotFound se ele não existe e
+	// ErrTenantConflict se outra gravação o alterou desde a leitura.
+	Update(ctx context.Context, tenant domain.Tenant, expectedUpdatedAt time.Time) error
 }
 
 // TenantLister lista tenants em páginas.

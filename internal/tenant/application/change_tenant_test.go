@@ -68,6 +68,28 @@ func TestDisableTenantAlreadyDisabledDoesNotWrite(t *testing.T) {
 	}
 }
 
+// Outra requisição desativa o tenant entre a leitura e a gravação do Rename:
+// gravar por cima reativaria o tenant sem ninguém pedir.
+func TestRenameTenantDoesNotOverwriteConcurrentChange(t *testing.T) {
+	t.Parallel()
+
+	tenants := newFakeTenants(tenant(t, acmeID, "acme", "Acme"))
+	tenants.afterFind = func() {
+		current := tenants.byID[acmeID]
+		current.Disable(later)
+		tenants.byID[acmeID] = current
+	}
+	uc := application.NewRenameTenant(tenants, fakeClock{later.Add(time.Minute)})
+
+	_, err := uc.Execute(t.Context(), application.RenameTenantInput{ID: acmeID, Name: "Acme Brasil"})
+	if !errors.Is(err, application.ErrTenantConflict) {
+		t.Errorf("Execute = %v, quer ErrTenantConflict", err)
+	}
+	if saved := tenants.byID[acmeID]; saved.Status != domain.StatusDisabled || saved.Name.String() != "Acme" {
+		t.Errorf("tenant gravado = %+v, quer o desativado pela outra requisição", saved)
+	}
+}
+
 func TestChangeTenantFailures(t *testing.T) {
 	t.Parallel()
 

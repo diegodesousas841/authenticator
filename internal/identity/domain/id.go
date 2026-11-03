@@ -1,5 +1,6 @@
 // Package domain guarda as regras de um usuário: os IDs, o e-mail que o
-// identifica no tenant e o nome de exibição.
+// identifica no tenant, o nome de exibição e a senha, que só existe em texto
+// até virar hash.
 package domain
 
 import (

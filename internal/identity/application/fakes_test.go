@@ -49,10 +49,20 @@ func (f *fakeIDs) NewID() (domain.UserID, error) {
 }
 
 // fakeHasher devolve um hash legível, que deixa o teste conferir qual senha
-// virou hash.
+// virou hash, e confere a senha comparando com esse hash.
 type fakeHasher struct {
-	calls int
-	err   error
+	calls     int
+	err       error
+	verified  []string
+	verifyErr error
+}
+
+func (f *fakeHasher) Verify(_ context.Context, hash domain.PasswordHash, password domain.Password) (bool, error) {
+	f.verified = append(f.verified, hash.Encoded())
+	if f.verifyErr != nil {
+		return false, f.verifyErr
+	}
+	return hash.Encoded() == fakeHash(password.Plaintext()), nil
 }
 
 func (f *fakeHasher) Hash(_ context.Context, password domain.Password) (domain.PasswordHash, error) {
@@ -99,6 +109,15 @@ func (f *fakeUsers) Create(_ context.Context, user domain.User) error {
 func (f *fakeUsers) FindByID(_ context.Context, tenantID domain.TenantID, id domain.UserID) (domain.User, error) {
 	for _, user := range f.users {
 		if user.TenantID == tenantID && user.ID == id {
+			return user, nil
+		}
+	}
+	return domain.User{}, application.ErrUserNotFound
+}
+
+func (f *fakeUsers) FindByEmail(_ context.Context, tenantID domain.TenantID, email domain.Email) (domain.User, error) {
+	for _, user := range f.users {
+		if user.TenantID == tenantID && user.Email == email {
 			return user, nil
 		}
 	}

@@ -18,6 +18,9 @@ var (
 	ErrEmailTaken = errors.New("e-mail já usado por outro usuário do tenant")
 	// ErrTenantNotFound indica um tenant que não existe.
 	ErrTenantNotFound = errors.New("tenant não encontrado")
+	// ErrInvalidCredentials indica e-mail ou senha incorretos, sem dizer qual
+	// dos dois, para não revelar quais e-mails existem no tenant.
+	ErrInvalidCredentials = errors.New("e-mail ou senha incorretos")
 )
 
 // UserCreator grava usuários novos.
@@ -34,6 +37,13 @@ type UserFinder interface {
 	FindByID(ctx context.Context, tenantID domain.TenantID, id domain.UserID) (domain.User, error)
 }
 
+// UserEmailFinder lê um usuário pelo e-mail.
+type UserEmailFinder interface {
+	// FindByEmail devolve o usuário do tenant com email. Devolve
+	// ErrUserNotFound se ele não existe no tenant.
+	FindByEmail(ctx context.Context, tenantID domain.TenantID, email domain.Email) (domain.User, error)
+}
+
 // UserLister lista os usuários de um tenant em páginas.
 type UserLister interface {
 	// List devolve até limit usuários do tenant com ID maior que after, em
@@ -47,6 +57,21 @@ type PasswordHasher interface {
 	// Hash devolve o hash de password. O cálculo é caro e pode esperar por
 	// vaga; se ctx acabar antes, devolve o erro de ctx.
 	Hash(ctx context.Context, password domain.Password) (domain.PasswordHash, error)
+}
+
+// PasswordVerifier confere uma senha contra um hash.
+type PasswordVerifier interface {
+	// Verify diz se password confere com hash. Senha errada é false, sem
+	// erro: o erro fica para falha do verificador, como hash malformado ou
+	// ctx encerrado na espera por vaga.
+	Verify(ctx context.Context, hash domain.PasswordHash, password domain.Password) (bool, error)
+}
+
+// PasswordChecker confere senhas e também calcula hashes, para gerar o hash
+// fictício do AuthenticateUser.
+type PasswordChecker interface {
+	PasswordHasher
+	PasswordVerifier
 }
 
 // IDGenerator gera IDs novos de usuário.

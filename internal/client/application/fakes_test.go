@@ -1,9 +1,12 @@
 package application_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strconv"
+	"testing"
 	"time"
 
 	"github.com/diegodesousas841/authenticator/internal/client/application"
@@ -84,9 +87,10 @@ func fakeHash(plaintext string) string {
 // fakeClients substitui o banco nos testes: conhece os tenants A e B e não
 // deixa um tenant enxergar o client de outro.
 type fakeClients struct {
-	tenants map[string]bool
-	clients []domain.Client
-	writes  int
+	tenants   map[string]bool
+	clients   []domain.Client
+	writes    int
+	lastLimit int
 }
 
 func newFakeClients(clients ...domain.Client) *fakeClients {
@@ -100,4 +104,65 @@ func (f *fakeClients) Create(_ context.Context, client domain.Client) error {
 	}
 	f.clients = append(f.clients, client)
 	return nil
+}
+
+func (f *fakeClients) FindByID(_ context.Context, tenantID domain.TenantID, id domain.ClientID) (domain.Client, error) {
+	for _, client := range f.clients {
+		if client.TenantID == tenantID && client.ID == id {
+			return client, nil
+		}
+	}
+	return domain.Client{}, application.ErrClientNotFound
+}
+
+func (f *fakeClients) List(_ context.Context, tenantID domain.TenantID, after domain.ClientID, limit int) ([]domain.Client, error) {
+	f.lastLimit = limit
+	var page []domain.Client
+	for _, client := range f.clients {
+		if client.TenantID == tenantID && client.ID.String() > after.String() {
+			page = append(page, client)
+		}
+	}
+	slices.SortFunc(page, func(a, b domain.Client) int { return cmp.Compare(a.ID.String(), b.ID.String()) })
+	return page[:min(limit, len(page))], nil
+}
+
+// newClient monta um client confidential do tenant, com o hash de
+// issued(1), por meio do domínio.
+func newClient(t *testing.T, tenant, id, name string) domain.Client {
+	t.Helper()
+
+	parsedTenant, err := domain.ParseTenantID(tenant)
+	if err != nil {
+		t.Fatalf("ParseTenantID: %v", err)
+	}
+	parsedID, err := domain.ParseClientID(id)
+	if err != nil {
+		t.Fatalf("ParseClientID: %v", err)
+	}
+	parsedName, err := domain.NewName(name)
+	if err != nil {
+		t.Fatalf("NewName: %v", err)
+	}
+	grants, err := domain.ParseGrantTypes([]string{"authorization_code", "client_credentials"})
+	if err != nil {
+		t.Fatalf("ParseGrantTypes: %v", err)
+	}
+	uris, err := domain.NewRedirectURIs([]string{callback})
+	if err != nil {
+		t.Fatalf("NewRedirectURIs: %v", err)
+	}
+	settings, err := domain.NewSettings(domain.ClientTypeConfidential, grants, uris)
+	if err != nil {
+		t.Fatalf("NewSettings: %v", err)
+	}
+	hash, err := domain.ParseSecretHash(fakeHash(issued(1)))
+	if err != nil {
+		t.Fatalf("ParseSecretHash: %v", err)
+	}
+	client, err := domain.NewClient(parsedID, parsedTenant, parsedName, settings, hash, fixedTime)
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	return client
 }

@@ -1,6 +1,6 @@
 # ADR 0007: perfil OAuth 2.1 e OIDC, implementado sobre primitivas criptográficas
 
-- **Status:** aceita
+- **Status:** aceita; o armazenamento do segredo de client foi emendado pela [ADR 0008](0008-segredo-de-client.md)
 - **Data:** 2026-10-30
 
 ## Contexto
@@ -43,7 +43,7 @@ Implementação própria do perfil abaixo, com a criptografia em bibliotecas con
   - `refresh_token`;
   - implicit e password ficam de fora, como no OAuth 2.1.
 - **Redirect URI:** comparação exata com uma das URIs registradas, sem curingas.
-- **Autenticação do client:** `client_secret_basic` e `client_secret_post` na v1, e `private_key_jwt` depois. O segredo é guardado só como hash argon2id.
+- **Autenticação do client:** `client_secret_basic` e `client_secret_post` na v1, e `private_key_jwt` depois. O segredo é guardado só como hash argon2id (emendado pela [ADR 0008](0008-segredo-de-client.md): SHA-256, com rotação em período de graça).
 - **Access token:**
   - JWT no perfil do RFC 9068 (`typ: at+jwt`), com vida de 10 minutos;
   - claims `iss`, `sub`, `aud`, `client_id`, `scope`, `exp`, `iat` e `jti`.

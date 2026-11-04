@@ -16,6 +16,9 @@ var (
 	ErrClientNotFound = errors.New("client não encontrado")
 	// ErrTenantNotFound indica um tenant que não existe.
 	ErrTenantNotFound = errors.New("tenant não encontrado")
+	// ErrClientConflict indica um client que outra requisição alterou entre a
+	// leitura e a gravação.
+	ErrClientConflict = errors.New("client alterado por outra requisição")
 )
 
 // ClientCreator grava clients novos.
@@ -37,6 +40,17 @@ type ClientLister interface {
 	// ordem crescente de ID. after zero começa do primeiro. Um tenant que não
 	// existe não tem clients: a lista volta vazia.
 	List(ctx context.Context, tenantID domain.TenantID, after domain.ClientID, limit int) ([]domain.Client, error)
+}
+
+// ClientUpdater lê um client e grava as mudanças.
+type ClientUpdater interface {
+	ClientFinder
+	// Update grava client por cima do client com o mesmo ID no tenant, desde
+	// que o gravado ainda tenha UpdatedAt igual a expectedUpdatedAt, o valor
+	// lido antes da mudança. Grava nome, redirect URIs, segredos e UpdatedAt.
+	// Devolve ErrClientNotFound se ele não existe e ErrClientConflict se outra
+	// gravação o alterou desde a leitura.
+	Update(ctx context.Context, client domain.Client, expectedUpdatedAt time.Time) error
 }
 
 // SecretGenerator gera segredos novos de client (veja ADR 0008).

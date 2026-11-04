@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	identityapi "github.com/diegodesousas841/authenticator/internal/identity/bootstrap/api"
 	"github.com/diegodesousas841/authenticator/internal/platform/app"
 	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
@@ -27,6 +28,7 @@ type config struct {
 	Addr            string
 	ShutdownTimeout time.Duration
 	DatabaseURL     string
+	Identity        identityapi.Config
 }
 
 func main() {
@@ -69,10 +71,11 @@ func run(logger *slog.Logger, getenv func(string) string) error {
 	}
 	defer pool.Close()
 
-	deps := app.Deps{Logger: logger, DB: pool}
-	router := newRouter(pool,
-		tenantapi.Module(deps),
-	)
+	mods, err := modules(app.Deps{Logger: logger, DB: pool}, cfg)
+	if err != nil {
+		return err
+	}
+	router := newRouter(pool, mods...)
 	srv := httpserver.New(httpserver.Config{Addr: cfg.Addr, ShutdownTimeout: cfg.ShutdownTimeout}, router)
 	logger.Info("servidor HTTP iniciando", "addr", cfg.Addr)
 	if err := srv.Run(ctx); err != nil {
@@ -100,7 +103,25 @@ func loadConfig(getenv func(string) string) (config, error) {
 		}
 		cfg.ShutdownTimeout = timeout
 	}
+	identity, err := identityapi.LoadConfig(getenv)
+	if err != nil {
+		return config{}, err
+	}
+	cfg.Identity = identity
 	return cfg, nil
+}
+
+// modules monta um módulo por contexto servido pelo cmd/api, cada um pelo seu
+// bootstrap. Um contexto novo é um import e uma linha aqui.
+func modules(deps app.Deps, cfg config) ([]httpserver.Module, error) {
+	users, err := identityapi.Module(deps, cfg.Identity)
+	if err != nil {
+		return nil, err
+	}
+	return []httpserver.Module{
+		tenantapi.Module(deps),
+		users,
+	}, nil
 }
 
 // newRouter monta as rotas do entrypoint. Cada contexto entra como um módulo,

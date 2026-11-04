@@ -19,5 +19,7 @@ func Routes(h *Handlers) http.Handler {
 	r.Post("/", h.CreateClient)
 	r.Get("/", h.ListClients)
 	r.Get("/{id}", h.GetClient)
+	r.Put("/{id}", h.UpdateClient)
+	r.Post("/{id}/secret", h.RotateClientSecret)
 	return r
 }

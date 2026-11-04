@@ -2,6 +2,8 @@ package http
 
 import (
 	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -19,6 +21,8 @@ type UseCases struct {
 	Create UseCase[application.CreateClientInput, application.CreateClientOutput]
 	Get    UseCase[application.GetClientInput, application.ClientOutput]
 	List   UseCase[application.ListClientsInput, application.ListClientsOutput]
+	Update UseCase[application.UpdateClientInput, application.ClientOutput]
+	Rotate UseCase[application.RotateClientSecretInput, application.RotateClientSecretOutput]
 }
 
 // Handlers atende as rotas de Routes.
@@ -84,6 +88,49 @@ func (h *Handlers) GetClient(w http.ResponseWriter, r *http.Request) {
 		TenantID: r.PathValue("tenantID"), ID: r.PathValue("id"),
 	})
 	h.writeClient(w, r, http.StatusOK, out, err)
+}
+
+// UpdateClient atende PUT /{id} com {"name", "redirect_uris"}: 200 com o
+// client. O corpo é o estado editável inteiro, então uma URI que fica de fora
+// sai do client. Tipo e grants não mudam.
+func (h *Handlers) UpdateClient(w http.ResponseWriter, r *http.Request) {
+	var req updateClientRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	out, err := h.uc.Update.Execute(r.Context(), application.UpdateClientInput{
+		TenantID: r.PathValue("tenantID"), ID: r.PathValue("id"), Name: req.Name, RedirectURIs: req.RedirectURIs,
+	})
+	h.writeClient(w, r, http.StatusOK, out, err)
+}
+
+// RotateClientSecret atende POST /{id}/secret, com corpo opcional
+// {"grace_seconds"}: 200 com o client, o client_secret novo e, enquanto o
+// anterior vale, previous_secret_expires_at. Sem grace_seconds, vale o
+// período de graça padrão.
+func (h *Handlers) RotateClientSecret(w http.ResponseWriter, r *http.Request) {
+	var req rotateSecretRequest
+	if err := decodeJSON(w, r, &req); err != nil && !errors.Is(err, io.EOF) {
+		h.writeError(w, r, err)
+		return
+	}
+	grace, err := req.grace()
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	out, err := h.uc.Rotate.Execute(r.Context(), application.RotateClientSecretInput{
+		TenantID: r.PathValue("tenantID"), ID: r.PathValue("id"), Grace: grace,
+	})
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	h.writeJSON(w, r, http.StatusOK, rotateSecretResponse{
+		withSecretResponse:      withSecretResponse{clientResponse: toClientResponse(out.Client), Secret: out.Secret},
+		PreviousSecretExpiresAt: out.PreviousSecretExpiresAt,
+	})
 }
 
 // writeClient responde o client com status, ou o erro do caso de uso.

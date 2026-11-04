@@ -26,6 +26,33 @@ type createClientRequest struct {
 	RedirectURIs []string `json:"redirect_uris"`
 }
 
+type updateClientRequest struct {
+	Name         string   `json:"name"`
+	RedirectURIs []string `json:"redirect_uris"`
+}
+
+type rotateSecretRequest struct {
+	GraceSeconds *int64 `json:"grace_seconds"`
+}
+
+// maxGraceSeconds é domain.MaxSecretGrace em segundos.
+const maxGraceSeconds = int64(domain.MaxSecretGrace / time.Second)
+
+// grace devolve grace_seconds como Duration; nil pede o período padrão. O
+// limite é conferido antes da multiplicação: um valor enorme daria a volta no
+// int64 e poderia cair dentro do período válido.
+func (req rotateSecretRequest) grace() (*time.Duration, error) {
+	if req.GraceSeconds == nil {
+		return nil, nil
+	}
+	seconds := *req.GraceSeconds
+	if seconds < 0 || seconds > maxGraceSeconds {
+		return nil, fmt.Errorf("%w: %d segundos", domain.ErrInvalidSecretGrace, seconds)
+	}
+	grace := time.Duration(seconds) * time.Second
+	return &grace, nil
+}
+
 // clientResponse não tem segredos nem hashes. O id é o client_id do OAuth.
 type clientResponse struct {
 	ID           string    `json:"id"`
@@ -43,6 +70,13 @@ type clientResponse struct {
 type withSecretResponse struct {
 	clientResponse
 	Secret string `json:"client_secret,omitempty"`
+}
+
+// rotateSecretResponse omite previous_secret_expires_at quando o segredo
+// anterior parou de valer na hora.
+type rotateSecretResponse struct {
+	withSecretResponse
+	PreviousSecretExpiresAt time.Time `json:"previous_secret_expires_at,omitzero"`
 }
 
 // listClientsResponse omite next na última página.
@@ -77,8 +111,12 @@ var errorStatuses = []struct {
 	{domain.ErrInvalidRedirectURI, http.StatusBadRequest, "invalid_redirect_uri"},
 	{domain.ErrInvalidSettings, http.StatusBadRequest, "invalid_client_settings"},
 	{application.ErrInvalidPagination, http.StatusBadRequest, "invalid_pagination"},
+	{domain.ErrInvalidSecretGrace, http.StatusBadRequest, "invalid_secret_grace"},
 	{application.ErrTenantNotFound, http.StatusNotFound, "tenant_not_found"},
 	{application.ErrClientNotFound, http.StatusNotFound, "client_not_found"},
+	{application.ErrClientConflict, http.StatusConflict, "client_conflict"},
+	// Um client do tipo public não tem segredo para rotacionar.
+	{domain.ErrPublicClientSecret, http.StatusConflict, "public_client"},
 	// IDs malformados na URL nunca identificaram um tenant ou um client.
 	{domain.ErrInvalidTenantID, http.StatusNotFound, "tenant_not_found"},
 	{domain.ErrInvalidClientID, http.StatusNotFound, "client_not_found"},

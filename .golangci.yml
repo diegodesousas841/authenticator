@@ -18,6 +18,7 @@ linters:
       # "conversão", cortada no acento.
       ignore-rules:
         - calcular
+        - confidencial
         - contextos
         - convers
         - eles

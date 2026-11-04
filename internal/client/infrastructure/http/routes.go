@@ -17,7 +17,6 @@ const Prefix = "/admin/tenants/{tenantID}/clients"
 func Routes(h *Handlers) http.Handler {
 	r := chi.NewRouter()
 	r.Post("/", h.CreateClient)
-	r.Get("/", h.ListClients)
 	r.Get("/{id}", h.GetClient)
 	return r
 }

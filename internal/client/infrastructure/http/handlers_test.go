@@ -107,44 +107,6 @@ func TestGetClientPassesTenantAndID(t *testing.T) {
 	}
 }
 
-func TestListClientsRespondsPage(t *testing.T) {
-	t.Parallel()
-
-	uc := unexpectedUseCases(t)
-	var got application.ListClientsInput
-	uc.List = useCase[application.ListClientsInput, application.ListClientsOutput](
-		func(_ context.Context, in application.ListClientsInput) (application.ListClientsOutput, error) {
-			got = in
-			if in.After == "" {
-				return application.ListClientsOutput{Clients: []application.ClientOutput{portal}, Next: portalID}, nil
-			}
-			return application.ListClientsOutput{Clients: []application.ClientOutput{}}, nil
-		})
-
-	rec := serve(uc, http.MethodGet, clientsPath+"?limit=1", "")
-	assertResponse(t, rec, http.StatusOK, `{"clients":[`+portalJSON+`],"next":"`+portalID+`"}`)
-	if got != (application.ListClientsInput{TenantID: tenantID, Limit: 1}) {
-		t.Errorf("caso de uso recebeu %+v, quer o tenant e Limit 1", got)
-	}
-
-	rec = serve(uc, http.MethodGet, clientsPath+"?after="+portalID, "")
-	assertResponse(t, rec, http.StatusOK, `{"clients":[]}`)
-	if got != (application.ListClientsInput{TenantID: tenantID, After: portalID}) {
-		t.Errorf("caso de uso recebeu %+v, quer o tenant e After", got)
-	}
-}
-
-func TestListClientsRejectsMalformedLimit(t *testing.T) {
-	t.Parallel()
-
-	for _, query := range []string{"limit=abc", "limit=1.5", "limit="} {
-		rec := serve(unexpectedUseCases(t), http.MethodGet, clientsPath+"?"+query, "")
-		if got := decodeError(t, rec, http.StatusBadRequest); got.Error != "invalid_pagination" {
-			t.Errorf("query %q = %+v, quer invalid_pagination", query, got)
-		}
-	}
-}
-
 func TestMalformedBodyResponds400(t *testing.T) {
 	t.Parallel()
 
@@ -169,7 +131,6 @@ func TestErrorsMapToStatusAndCode(t *testing.T) {
 		{domain.ErrInvalidGrantTypes, http.StatusBadRequest, "invalid_grant_types"},
 		{domain.ErrInvalidRedirectURI, http.StatusBadRequest, "invalid_redirect_uri"},
 		{domain.ErrInvalidSettings, http.StatusBadRequest, "invalid_client_settings"},
-		{application.ErrInvalidPagination, http.StatusBadRequest, "invalid_pagination"},
 		{application.ErrTenantNotFound, http.StatusNotFound, "tenant_not_found"},
 		{application.ErrClientNotFound, http.StatusNotFound, "client_not_found"},
 		// IDs malformados na URL nunca identificaram um tenant ou um client.
@@ -216,7 +177,6 @@ func unexpectedUseCases(t *testing.T) clienthttp.UseCases {
 	return clienthttp.UseCases{
 		Create: unexpected[application.CreateClientInput, application.CreateClientOutput](t),
 		Get:    unexpected[application.GetClientInput, application.ClientOutput](t),
-		List:   unexpected[application.ListClientsInput, application.ListClientsOutput](t),
 	}
 }
 

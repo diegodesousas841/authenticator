@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/diegodesousas841/authenticator/internal/platform/app"
 	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 )
 
@@ -105,6 +108,45 @@ func TestRouterMountsModules(t *testing.T) {
 
 	if rec.Code != http.StatusTeapot {
 		t.Errorf("GET /fake/42 = %d, quer o handler do módulo (418)", rec.Code)
+	}
+}
+
+// As rotas de usuário ficam sob o prefixo das de tenant: cada requisição tem
+// de chegar ao módulo certo. Os corpos são recusados antes do banco.
+func TestModulesServeTenantAndUserRoutesTogether(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := loadConfig(env(map[string]string{"DATABASE_URL": testDatabaseURL}))
+	if err != nil {
+		t.Fatalf("loadConfig: %v", err)
+	}
+	mods, err := modules(app.Deps{Logger: slog.New(slog.DiscardHandler)}, cfg)
+	if err != nil {
+		t.Fatalf("modules: %v", err)
+	}
+	router := newRouter(pingFunc(failingPing), mods...)
+
+	tests := []struct{ target, body string }{
+		// Só a rota de usuários recusa slug como campo desconhecido; a de
+		// tenants nem tem POST nesse caminho.
+		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/users", `{"slug":"acme"}`},
+		{"/admin/tenants", "{"},
+	}
+	for _, tt := range tests {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, tt.target, strings.NewReader(tt.body)))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid_json") {
+			t.Errorf("POST %s = %d %s, quer 400 invalid_json", tt.target, rec.Code, rec.Body)
+		}
+	}
+}
+
+func TestLoadConfigRejectsInvalidIdentityConfig(t *testing.T) {
+	t.Parallel()
+
+	_, err := loadConfig(env(map[string]string{"DATABASE_URL": testDatabaseURL, "ARGON2_ITERATIONS": "duas"}))
+	if err == nil || !strings.Contains(err.Error(), "ARGON2_ITERATIONS") {
+		t.Errorf("loadConfig = %v, quer erro citando ARGON2_ITERATIONS", err)
 	}
 }
 

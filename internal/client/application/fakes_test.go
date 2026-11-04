@@ -236,3 +236,8 @@ func newPublicClient(t *testing.T, tenant, id string) domain.Client {
 	}
 	return client
 }
+
+// Verify confere o segredo comparando com o hash legível de fakeHash.
+func (f *fakeHasher) Verify(hash domain.SecretHash, secret domain.ClientSecret) bool {
+	return hash.Encoded() == fakeHash(secret.Plaintext())
+}

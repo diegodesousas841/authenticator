@@ -24,6 +24,8 @@ const (
 	// tenantConstraint é a chave estrangeira para tenants, traduzida em
 	// ErrTenantNotFound.
 	tenantConstraint = "clients_tenant_id_fkey"
+	// nilUUID é menor que qualquer UUID gerado: o cursor da primeira página.
+	nilUUID = "00000000-0000-0000-0000-000000000000"
 	// maxSecrets é quantos segredos cabem na linha: o atual e o anterior.
 	maxSecrets = 2
 	// clientColumns são as colunas lidas por scanClient, nesta ordem.
@@ -86,6 +88,85 @@ func (r *Clients) FindByID(ctx context.Context, tenantID domain.TenantID, id dom
 		return domain.Client{}, fmt.Errorf("lendo client %s do tenant %s: %w", id, tenantID, err)
 	}
 	return client, nil
+}
+
+// Update grava nome, redirect URIs, segredos e updated_at do client, desde que
+// o gravado ainda tenha updated_at igual a expectedUpdatedAt. Tipo e grants
+// não mudam. Devolve application.ErrClientNotFound se ele não existe no tenant
+// e application.ErrClientConflict se outra gravação o alterou desde a leitura.
+func (r *Clients) Update(ctx context.Context, client domain.Client, expectedUpdatedAt time.Time) error {
+	secrets, err := toSecretColumns(client.Secrets)
+	if err != nil {
+		return fmt.Errorf("gravando client %s: %w", client.ID, err)
+	}
+	err = postgres.InTenant(ctx, r.pool, client.TenantID.String(), func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`UPDATE clients SET name = $3, redirect_uris = $4, secret_hash = $5, previous_secret_hash = $6,
+			   previous_secret_expires_at = $7, updated_at = $8
+			 WHERE tenant_id = $1 AND id = $2 AND updated_at = $9`,
+			client.TenantID.String(), client.ID.String(), client.Name.String(), client.Settings.RedirectURIs.Strings(),
+			secrets.current, secrets.previous, secrets.previousExpiresAt, client.UpdatedAt, expectedUpdatedAt,
+		)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return missingOrConflict(ctx, tx, client)
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, application.ErrClientNotFound):
+		return application.ErrClientNotFound
+	case errors.Is(err, application.ErrClientConflict):
+		return application.ErrClientConflict
+	case err != nil:
+		return fmt.Errorf("gravando client %s: %w", client.ID, err)
+	}
+	return nil
+}
+
+// missingOrConflict explica um Update que não achou a linha. Clients nunca são
+// apagados, então a linha que existe agora já existia no Update: o que falhou
+// foi o updated_at.
+func missingOrConflict(ctx context.Context, tx pgx.Tx, client domain.Client) error {
+	var exists bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM clients WHERE tenant_id = $1 AND id = $2)`,
+		client.TenantID.String(), client.ID.String()).Scan(&exists)
+	switch {
+	case err != nil:
+		return fmt.Errorf("conferindo client %s: %w", client.ID, err)
+	case !exists:
+		return application.ErrClientNotFound
+	default:
+		return application.ErrClientConflict
+	}
+}
+
+// List devolve até limit clients do tenant com ID maior que after, em ordem de
+// ID. after zero começa do primeiro.
+func (r *Clients) List(ctx context.Context, tenantID domain.TenantID, after domain.ClientID, limit int) ([]domain.Client, error) {
+	cursor := after.String()
+	if cursor == "" {
+		cursor = nilUUID
+	}
+	var clients []domain.Client
+	err := postgres.InTenant(ctx, r.pool, tenantID.String(), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx,
+			`SELECT `+clientColumns+` FROM clients WHERE tenant_id = $1 AND id > $2 ORDER BY id LIMIT $3`,
+			tenantID.String(), cursor, limit)
+		if err != nil {
+			return err
+		}
+		clients, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Client, error) {
+			return scanClient(row)
+		})
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("listando clients do tenant %s: %w", tenantID, err)
+	}
+	return clients, nil
 }
 
 // secretColumns são os segredos como colunas; nil é NULL.

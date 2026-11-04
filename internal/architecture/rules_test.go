@@ -74,6 +74,10 @@ func TestViolation(t *testing.T) {
 		{"domain usa stdlib", "internal/pedido/domain", "errors", true},
 		{"domain não faz I/O de rede", "internal/pedido/domain", "net/http", false},
 		{"domain não usa os", "internal/pedido/domain", "os", false},
+		{"domain interpreta URL", "internal/pedido/domain", "net/url", true},
+		{"domain interpreta IP", "internal/pedido/domain", "net/netip", true},
+		{"domain não usa net/mail", "internal/pedido/domain", "net/mail", false},
+		{"domain não usa net", "internal/pedido/domain", "net", false},
 		{"domain usa subpacote do próprio domain", "internal/pedido/domain", pedidoDomain + "/valor", true},
 		{"domain não usa terceiros", "internal/pedido/domain", thirdParty, false},
 		{"domain não usa application", "internal/pedido/domain", pedidoApp, false},
@@ -83,6 +87,7 @@ func TestViolation(t *testing.T) {
 
 		{"application usa stdlib", "internal/pedido/application", "context", true},
 		{"application não acessa banco", "internal/pedido/application", "database/sql", false},
+		{"application interpreta URL", "internal/pedido/application", "net/url", true},
 		{"application não usa syscall", "internal/pedido/application", "syscall", false},
 		{"application usa domain do contexto", "internal/pedido/application", pedidoDomain, true},
 		{"application não usa terceiros", "internal/pedido/application", thirdParty, false},

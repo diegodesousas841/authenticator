@@ -12,6 +12,15 @@ linters:
     - revive
     - unconvert
   settings:
+    misspell:
+      # Comentários e mensagens são em português (veja AGENTS.md), e o misspell
+      # corrige inglês: estas palavras são português correto. "convers" é
+      # "conversão", cortada no acento.
+      ignore-rules:
+        - calcular
+        - contextos
+        - convers
+        - eles
     nolintlint:
       require-explanation: true
       require-specific: true

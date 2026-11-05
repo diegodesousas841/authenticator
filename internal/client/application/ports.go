@@ -11,13 +11,32 @@ import (
 	"github.com/diegodesousas841/authenticator/internal/client/domain"
 )
 
-// ErrTenantNotFound indica um tenant que não existe.
-var ErrTenantNotFound = errors.New("tenant não encontrado")
+var (
+	// ErrClientNotFound indica um client que não existe no tenant.
+	ErrClientNotFound = errors.New("client não encontrado")
+	// ErrTenantNotFound indica um tenant que não existe.
+	ErrTenantNotFound = errors.New("tenant não encontrado")
+)
 
 // ClientCreator grava clients novos.
 type ClientCreator interface {
 	// Create grava client. Devolve ErrTenantNotFound se o tenant não existe.
 	Create(ctx context.Context, client domain.Client) error
+}
+
+// ClientFinder lê um client pelo ID.
+type ClientFinder interface {
+	// FindByID devolve o client id do tenant. Devolve ErrClientNotFound se
+	// ele não existe ou é de outro tenant.
+	FindByID(ctx context.Context, tenantID domain.TenantID, id domain.ClientID) (domain.Client, error)
+}
+
+// ClientLister lista os clients de um tenant em páginas.
+type ClientLister interface {
+	// List devolve até limit clients do tenant com ID maior que after, em
+	// ordem crescente de ID. after zero começa do primeiro. Um tenant que não
+	// existe não tem clients: a lista volta vazia.
+	List(ctx context.Context, tenantID domain.TenantID, after domain.ClientID, limit int) ([]domain.Client, error)
 }
 
 // SecretGenerator gera segredos novos de client (veja ADR 0008).

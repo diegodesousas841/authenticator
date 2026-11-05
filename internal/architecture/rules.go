@@ -56,6 +56,11 @@ var allowedThirdParty []string
 // application: quem fala com o mundo externo é a infrastructure, via portas.
 var ioStdlib = []string{"database", "net", "os", "syscall"}
 
+// parsingStdlib são pacotes sob ioStdlib que só interpretam texto, sem I/O, e
+// por isso ficam liberados: o domínio de client precisa deles para validar
+// redirect URIs.
+var parsingStdlib = []string{"net/url", "net/netip"}
+
 // restrictedThirdParty confina bibliotecas de terceiros aos únicos lugares que
 // podem importá-las, para que um entrypoint não carregue a tecnologia de outro.
 var restrictedThirdParty = map[string][]location{
@@ -134,7 +139,7 @@ func violation(from location, importPath, module string) string {
 	case internal:
 		return internalViolation(from, locate(rel))
 	case isStdlib(importPath):
-		if hasPrefix(importPath, ioStdlib) {
+		if hasPrefix(importPath, ioStdlib) && !hasPrefix(importPath, parsingStdlib) {
 			return innerLayerRule(from.layer)
 		}
 		return ""

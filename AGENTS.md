@@ -111,7 +111,7 @@ docs/adr/                                          decisões de arquitetura (ADR
 | `cmd`            | tudo, menos o `bootstrap` de outro entrypoint                                                                  |
 
 - Todo pacote pode importar subpacotes da própria camada no mesmo contexto, por exemplo `domain/money` dentro do `domain`.
-- "Stdlib sem I/O" exclui `database/...`, `net/...`, `os/...` e `syscall`. Quem fala com o mundo externo é a infraestrutura, através das portas.
+- "Stdlib sem I/O" exclui `database/...`, `net/...`, `os/...` e `syscall`. Quem fala com o mundo externo é a infraestrutura, através das portas. As exceções são `net/url` e `net/netip`, que só interpretam texto, sem I/O.
 - Domínio e aplicação não usam bibliotecas de terceiros. Uma exceção (por exemplo uma lib de UUID) precisa de um PR próprio, com a justificativa.
 - Um contexto não importa outro diretamente. Quando `order` precisa de `payment`, a aplicação de `order` declara uma porta, e a infraestrutura de `order` a implementa chamando a `application` de `payment`.
 - `internal/<contexto>/bootstrap/<entrypoint>` só é importado por `cmd/<entrypoint>`, para que um entrypoint não carregue a infraestrutura de entrada de outro. O bootstrap é o único pacote de um contexto que junta mais de uma tecnologia.

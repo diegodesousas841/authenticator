@@ -91,6 +91,9 @@ type fakeClients struct {
 	clients   []domain.Client
 	writes    int
 	lastLimit int
+	// afterFind, se definido, roda uma vez depois de FindByID, simulando
+	// outra requisição que grava entre a leitura e a gravação.
+	afterFind func()
 }
 
 func newFakeClients(clients ...domain.Client) *fakeClients {
@@ -109,10 +112,42 @@ func (f *fakeClients) Create(_ context.Context, client domain.Client) error {
 func (f *fakeClients) FindByID(_ context.Context, tenantID domain.TenantID, id domain.ClientID) (domain.Client, error) {
 	for _, client := range f.clients {
 		if client.TenantID == tenantID && client.ID == id {
+			if f.afterFind != nil {
+				afterFind := f.afterFind
+				f.afterFind = nil
+				afterFind()
+			}
 			return client, nil
 		}
 	}
 	return domain.Client{}, application.ErrClientNotFound
+}
+
+func (f *fakeClients) Update(_ context.Context, client domain.Client, expectedUpdatedAt time.Time) error {
+	f.writes++
+	for i, saved := range f.clients {
+		if saved.TenantID == client.TenantID && saved.ID == client.ID {
+			if !saved.UpdatedAt.Equal(expectedUpdatedAt) {
+				return application.ErrClientConflict
+			}
+			f.clients[i] = client
+			return nil
+		}
+	}
+	return application.ErrClientNotFound
+}
+
+// saved devolve o client id como está gravado.
+func (f *fakeClients) saved(t *testing.T, id string) domain.Client {
+	t.Helper()
+
+	for _, client := range f.clients {
+		if client.ID.String() == id {
+			return client
+		}
+	}
+	t.Fatalf("client %s não está gravado", id)
+	return domain.Client{}
 }
 
 func (f *fakeClients) List(_ context.Context, tenantID domain.TenantID, after domain.ClientID, limit int) ([]domain.Client, error) {

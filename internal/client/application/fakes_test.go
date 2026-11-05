@@ -201,3 +201,38 @@ func newClient(t *testing.T, tenant, id, name string) domain.Client {
 	}
 	return client
 }
+
+// newPublicClient monta um client public do tenant, sem segredo.
+func newPublicClient(t *testing.T, tenant, id string) domain.Client {
+	t.Helper()
+
+	parsedTenant, err := domain.ParseTenantID(tenant)
+	if err != nil {
+		t.Fatalf("ParseTenantID: %v", err)
+	}
+	parsedID, err := domain.ParseClientID(id)
+	if err != nil {
+		t.Fatalf("ParseClientID: %v", err)
+	}
+	name, err := domain.NewName("SPA")
+	if err != nil {
+		t.Fatalf("NewName: %v", err)
+	}
+	grants, err := domain.ParseGrantTypes([]string{"authorization_code"})
+	if err != nil {
+		t.Fatalf("ParseGrantTypes: %v", err)
+	}
+	uris, err := domain.NewRedirectURIs([]string{callback})
+	if err != nil {
+		t.Fatalf("NewRedirectURIs: %v", err)
+	}
+	settings, err := domain.NewSettings(domain.ClientTypePublic, grants, uris)
+	if err != nil {
+		t.Fatalf("NewSettings: %v", err)
+	}
+	client, err := domain.NewClient(parsedID, parsedTenant, name, settings, domain.SecretHash{}, fixedTime)
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	return client
+}

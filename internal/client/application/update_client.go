@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/diegodesousas841/authenticator/internal/client/domain"
 )
@@ -68,15 +69,25 @@ func changeClient(
 		return domain.Client{}, fmt.Errorf("client %s do tenant %s: %w", id, tenantID, err)
 	}
 
-	read := client.UpdatedAt
+	before := client
 	if err := change(&client); err != nil {
 		return domain.Client{}, fmt.Errorf("client %s: %w", id, err)
 	}
-	if client.UpdatedAt.Equal(read) {
+	if unchanged(before, client) {
 		return client, nil
 	}
-	if err := clients.Update(ctx, client, read); err != nil {
+	if err := clients.Update(ctx, client, before.UpdatedAt); err != nil {
 		return domain.Client{}, fmt.Errorf("gravando client %s: %w", id, err)
 	}
 	return client, nil
+}
+
+// unchanged compara tudo o que uma mudança pode tocar. Só o UpdatedAt não
+// basta: uma rotação no mesmo microssegundo da gravação anterior não o muda, e
+// o segredo entregue se perderia.
+func unchanged(before, after domain.Client) bool {
+	return before.Name == after.Name &&
+		slices.Equal(before.Settings.RedirectURIs, after.Settings.RedirectURIs) &&
+		slices.Equal(before.Secrets, after.Secrets) &&
+		before.UpdatedAt.Equal(after.UpdatedAt)
 }

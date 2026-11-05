@@ -55,7 +55,7 @@ func (uc *CreateClient) Execute(ctx context.Context, in CreateClientInput) (Crea
 	var secret domain.ClientSecret
 	var hash domain.SecretHash
 	if settings.Type == domain.ClientTypeConfidential {
-		if secret, hash, err = uc.newSecret(); err != nil {
+		if secret, hash, err = newSecret(uc.secrets, uc.hasher); err != nil {
 			return CreateClientOutput{}, fmt.Errorf("criando o segredo do client %s: %w", id, err)
 		}
 	}
@@ -70,12 +70,13 @@ func (uc *CreateClient) Execute(ctx context.Context, in CreateClientInput) (Crea
 	return CreateClientOutput{Client: toClientOutput(client), Secret: secret.Plaintext()}, nil
 }
 
-func (uc *CreateClient) newSecret() (domain.ClientSecret, domain.SecretHash, error) {
-	secret, err := uc.secrets.NewSecret()
+// newSecret gera um segredo e o hash que fica gravado.
+func newSecret(secrets SecretGenerator, hasher SecretHasher) (domain.ClientSecret, domain.SecretHash, error) {
+	secret, err := secrets.NewSecret()
 	if err != nil {
 		return domain.ClientSecret{}, domain.SecretHash{}, err
 	}
-	hash, err := uc.hasher.Hash(secret)
+	hash, err := hasher.Hash(secret)
 	if err != nil {
 		return domain.ClientSecret{}, domain.SecretHash{}, err
 	}

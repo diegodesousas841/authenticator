@@ -32,13 +32,20 @@ func TestNewNameTrimsSpaces(t *testing.T) {
 func TestNewNameRejectsInvalidName(t *testing.T) {
 	t.Parallel()
 
-	invalid := []string{
-		"", "   ", "Acme\nCorp", "Acme\x00", "\xff",
-		strings.Repeat("a", domain.MaxNameLength+1),
+	tests := []struct {
+		raw  string
+		want error
+	}{
+		{"", domain.ErrNameRequired},
+		{"   ", domain.ErrNameRequired},
+		{strings.Repeat("a", domain.MaxNameLength+1), domain.ErrNameTooLong},
+		{"Acme\nCorp", domain.ErrInvalidName},
+		{"Acme\x00", domain.ErrInvalidName},
+		{"\xff", domain.ErrInvalidName},
 	}
-	for _, raw := range invalid {
-		if _, err := domain.NewName(raw); !errors.Is(err, domain.ErrInvalidName) {
-			t.Errorf("NewName(%q) = %v, quer ErrInvalidName", raw, err)
+	for _, tt := range tests {
+		if _, err := domain.NewName(tt.raw); !errors.Is(err, tt.want) {
+			t.Errorf("NewName(%.20q) = %v, quer %v", tt.raw, err, tt.want)
 		}
 	}
 }

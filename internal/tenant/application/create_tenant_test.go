@@ -37,7 +37,7 @@ func TestCreateTenantRejectsInvalidInput(t *testing.T) {
 		want error
 	}{
 		{application.CreateTenantInput{Slug: "Acme", Name: "Acme"}, domain.ErrInvalidSlug},
-		{application.CreateTenantInput{Slug: "acme", Name: " "}, domain.ErrInvalidName},
+		{application.CreateTenantInput{Slug: "acme", Name: " "}, domain.ErrNameRequired},
 	}
 	for _, tt := range tests {
 		tenants := newFakeTenants()

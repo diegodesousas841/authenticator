@@ -20,8 +20,14 @@ const (
 // não.
 var slugPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
-// ErrInvalidSlug indica um slug fora do padrão.
-const ErrInvalidSlug Error = "invalid_slug"
+const (
+	// ErrSlugTooShort indica um slug com menos de MinSlugLength caracteres.
+	ErrSlugTooShort Error = "slug_too_short"
+	// ErrSlugTooLong indica um slug com mais de MaxSlugLength caracteres.
+	ErrSlugTooLong Error = "slug_too_long"
+	// ErrInvalidSlug indica um slug fora do padrão.
+	ErrInvalidSlug Error = "invalid_slug"
+)
 
 // Slug identifica o tenant no issuer (/t/<slug>). É imutável: trocá-lo mudaria
 // o issuer e invalidaria os tokens e clients do tenant.
@@ -31,7 +37,12 @@ type Slug struct {
 
 // NewSlug valida raw e o devolve como Slug.
 func NewSlug(raw string) (Slug, error) {
-	if len(raw) < MinSlugLength || len(raw) > MaxSlugLength || !slugPattern.MatchString(raw) {
+	switch {
+	case len(raw) < MinSlugLength:
+		return Slug{}, fmt.Errorf("%w: %q", ErrSlugTooShort, raw)
+	case len(raw) > MaxSlugLength:
+		return Slug{}, fmt.Errorf("%w: %q", ErrSlugTooLong, raw)
+	case !slugPattern.MatchString(raw):
 		return Slug{}, fmt.Errorf("%w: %q", ErrInvalidSlug, raw)
 	}
 	return Slug{value: raw}, nil

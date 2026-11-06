@@ -24,7 +24,7 @@ func TestUpdateClientSavesNameAndRedirectURIs(t *testing.T) {
 	t.Parallel()
 
 	clients := newFakeClients(newClient(t, tenantA, portalID, "Portal"))
-	out, err := application.NewUpdateClient(clients, fakeClock{later}).Execute(t.Context(), portalUpdate())
+	out, err := application.NewUpdateClient(clients, fakeScopes{}, fakeClock{later}).Execute(t.Context(), portalUpdate())
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestUpdateClientWithoutChangesDoesNotWrite(t *testing.T) {
 
 	clients := newFakeClients(newClient(t, tenantA, portalID, "Portal"))
 	in := application.UpdateClientInput{TenantID: tenantA, ID: portalID, Name: "Portal", RedirectURIs: []string{callback}}
-	out, err := application.NewUpdateClient(clients, fakeClock{later}).Execute(t.Context(), in)
+	out, err := application.NewUpdateClient(clients, fakeScopes{}, fakeClock{later}).Execute(t.Context(), in)
 	if err != nil || !out.UpdatedAt.Equal(fixedTime) {
 		t.Errorf("Execute = %+v, %v; quer sem mudar UpdatedAt", out, err)
 	}
@@ -72,7 +72,7 @@ func TestUpdateClientRejectsInvalidInput(t *testing.T) {
 		tt.change(&in)
 		clients := newFakeClients(newClient(t, tenantA, portalID, "Portal"))
 
-		if _, err := application.NewUpdateClient(clients, fakeClock{later}).Execute(t.Context(), in); !errors.Is(err, tt.want) {
+		if _, err := application.NewUpdateClient(clients, fakeScopes{}, fakeClock{later}).Execute(t.Context(), in); !errors.Is(err, tt.want) {
 			t.Errorf("Execute = %v, quer %v", err, tt.want)
 		}
 		if clients.writes != 0 {
@@ -96,7 +96,7 @@ func TestUpdateClientDoesNotOverwriteConcurrentChange(t *testing.T) {
 		clients.clients[0].UpdatedAt = fixedTime.Add(time.Minute)
 	}
 
-	_, err = application.NewUpdateClient(clients, fakeClock{later}).Execute(t.Context(), portalUpdate())
+	_, err = application.NewUpdateClient(clients, fakeScopes{}, fakeClock{later}).Execute(t.Context(), portalUpdate())
 	if !errors.Is(err, application.ErrClientConflict) {
 		t.Errorf("Execute = %v, quer ErrClientConflict", err)
 	}

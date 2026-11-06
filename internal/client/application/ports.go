@@ -21,6 +21,9 @@ const (
 	// ErrInvalidClient indica uma autenticação de client recusada, sem dizer
 	// o motivo: client inexistente, do tipo public ou segredo errado.
 	ErrInvalidClient domain.Error = "invalid_client"
+	// ErrUnknownScope indica um scope que aponta para uma API ou permissão que
+	// não existe no tenant.
+	ErrUnknownScope domain.Error = "unknown_scope"
 )
 
 // ClientCreator grava clients novos.
@@ -75,6 +78,13 @@ type SecretVerifier interface {
 // IDGenerator gera IDs novos de client, que são também o client_id do OAuth.
 type IDGenerator interface {
 	NewID() (domain.ClientID, error)
+}
+
+// ScopeChecker confere scopes no contexto access.
+type ScopeChecker interface {
+	// Check devolve ErrUnknownScope se algum scope aponta para uma API ou
+	// permissão que não existe no tenant.
+	Check(ctx context.Context, tenantID domain.TenantID, scopes domain.Scopes) error
 }
 
 // Clock diz a hora atual.

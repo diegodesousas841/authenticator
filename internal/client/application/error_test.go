@@ -19,6 +19,7 @@ func TestErrorsExposeTheirCode(t *testing.T) {
 		{application.ErrTenantNotFound, "tenant_not_found"},
 		{application.ErrClientConflict, "client_conflict"},
 		{application.ErrInvalidClient, "invalid_client"},
+		{application.ErrUnknownScope, "unknown_scope"},
 		{application.ErrInvalidPagination, "invalid_pagination"},
 	}
 	for _, tt := range tests {

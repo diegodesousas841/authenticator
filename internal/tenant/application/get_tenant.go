@@ -22,12 +22,12 @@ func NewGetTenant(tenants TenantFinder) *GetTenant {
 	return &GetTenant{tenants: tenants}
 }
 
-// Execute devolve o tenant. Devolve domain.ErrInvalidID ou ErrTenantNotFound,
-// embrulhados.
+// Execute devolve o tenant. Devolve ErrTenantNotFound, embrulhado, também para
+// um ID malformado, que nunca identificou um tenant.
 func (uc *GetTenant) Execute(ctx context.Context, in GetTenantInput) (TenantOutput, error) {
 	id, err := domain.ParseID(in.ID)
 	if err != nil {
-		return TenantOutput{}, fmt.Errorf("lendo tenant: %w", err)
+		return TenantOutput{}, fmt.Errorf("lendo tenant: %w: %w", ErrTenantNotFound, err)
 	}
 	tenant, err := uc.tenants.FindByID(ctx, id)
 	if err != nil {

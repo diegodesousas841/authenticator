@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/diegodesousas841/authenticator/internal/tenant/domain"
@@ -16,7 +15,7 @@ const (
 )
 
 // ErrInvalidPagination indica um cursor que não é slug ou um limite negativo.
-var ErrInvalidPagination = errors.New("paginação inválida: o cursor precisa ser um slug e o limite não pode ser negativo")
+const ErrInvalidPagination domain.Error = "invalid_pagination"
 
 // ListTenantsInput pede uma página de tenants: os de slug maior que After, até
 // Limit. Limit zero usa DefaultTenantLimit, e acima de MaxTenantLimit é

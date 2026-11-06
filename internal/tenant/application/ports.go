@@ -5,22 +5,21 @@ package application
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/diegodesousas841/authenticator/internal/tenant/domain"
 )
 
-var (
+const (
 	// ErrTenantNotFound indica um tenant que não existe.
-	ErrTenantNotFound = errors.New("tenant não encontrado")
+	ErrTenantNotFound domain.Error = "tenant_not_found"
 	// ErrSlugTaken indica um slug já usado por outro tenant.
-	ErrSlugTaken = errors.New("slug já usado por outro tenant")
+	ErrSlugTaken domain.Error = "slug_taken"
 	// ErrTenantDisabled indica um tenant que existe, mas está desativado.
-	ErrTenantDisabled = errors.New("tenant desativado")
+	ErrTenantDisabled domain.Error = "tenant_disabled"
 	// ErrTenantConflict indica um tenant que outra requisição alterou entre a
 	// leitura e a gravação.
-	ErrTenantConflict = errors.New("tenant alterado por outra requisição")
+	ErrTenantConflict domain.Error = "tenant_conflict"
 )
 
 // TenantCreator grava tenants novos.

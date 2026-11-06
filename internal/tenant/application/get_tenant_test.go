@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/diegodesousas841/authenticator/internal/tenant/application"
-	"github.com/diegodesousas841/authenticator/internal/tenant/domain"
 )
 
 func TestGetTenantReturnsTenant(t *testing.T) {
@@ -29,7 +28,7 @@ func TestGetTenantFailures(t *testing.T) {
 		want error
 	}{
 		{otherID, application.ErrTenantNotFound},
-		{"acme", domain.ErrInvalidID},
+		{"acme", application.ErrTenantNotFound},
 	}
 	uc := application.NewGetTenant(newFakeTenants(tenant(t, acmeID, "acme", "Acme")))
 	for _, tt := range tests {

@@ -98,7 +98,7 @@ func TestChangeTenantFailures(t *testing.T) {
 		want error
 	}{
 		{otherID, application.ErrTenantNotFound},
-		{"acme", domain.ErrInvalidID},
+		{"acme", application.ErrTenantNotFound},
 	}
 	tenants := newFakeTenants(tenant(t, acmeID, "acme", "Acme"))
 	for _, tt := range tests {

@@ -52,7 +52,8 @@ type ClientUpdater interface {
 	ClientFinder
 	// Update grava client por cima do client com o mesmo ID no tenant, desde
 	// que o gravado ainda tenha UpdatedAt igual a expectedUpdatedAt, o valor
-	// lido antes da mudança. Grava nome, redirect URIs, segredos e UpdatedAt.
+	// lido antes da mudança. Grava nome, redirect URIs, segredos, scopes e
+	// UpdatedAt.
 	// Devolve ErrClientNotFound se ele não existe e ErrClientConflict se outra
 	// gravação o alterou desde a leitura.
 	Update(ctx context.Context, client domain.Client, expectedUpdatedAt time.Time) error

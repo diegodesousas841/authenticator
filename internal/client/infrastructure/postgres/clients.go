@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -30,7 +31,9 @@ const (
 	maxSecrets = 2
 	// clientColumns são as colunas lidas por scanClient, nesta ordem.
 	clientColumns = `tenant_id::text, id::text, name, type, grant_types, redirect_uris,
-		secret_hash, previous_secret_hash, previous_secret_expires_at, created_at, updated_at`
+		secret_hash, previous_secret_hash, previous_secret_expires_at, allowed_scopes, default_scopes, created_at, updated_at`
+	// scopeSeparator separa a API da permissão nas colunas de scopes.
+	scopeSeparator = "/"
 )
 
 // Clients implementa as portas de persistência de client.
@@ -53,11 +56,13 @@ func (r *Clients) Create(ctx context.Context, client domain.Client) error {
 	err = postgres.InTenant(ctx, r.pool, client.TenantID.String(), func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
 			`INSERT INTO clients (tenant_id, id, name, type, grant_types, redirect_uris,
-			   secret_hash, previous_secret_hash, previous_secret_expires_at, created_at, updated_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			   secret_hash, previous_secret_hash, previous_secret_expires_at, allowed_scopes, default_scopes,
+			   created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
 			client.TenantID.String(), client.ID.String(), client.Name.String(), string(client.Settings.Type),
 			client.Settings.Grants.Strings(), client.Settings.RedirectURIs.Strings(),
-			secrets.current, secrets.previous, secrets.previousExpiresAt, client.CreatedAt, client.UpdatedAt,
+			secrets.current, secrets.previous, secrets.previousExpiresAt,
+			encodeScopes(client.Scopes.Allowed), encodeScopes(client.Scopes.Default), client.CreatedAt, client.UpdatedAt,
 		)
 		return err
 	})
@@ -90,9 +95,9 @@ func (r *Clients) FindByID(ctx context.Context, tenantID domain.TenantID, id dom
 	return client, nil
 }
 
-// Update grava nome, redirect URIs, segredos e updated_at do client, desde que
-// o gravado ainda tenha updated_at igual a expectedUpdatedAt. Tipo e grants
-// não mudam. Devolve application.ErrClientNotFound se ele não existe no tenant
+// Update grava nome, redirect URIs, segredos, scopes e updated_at do client,
+// desde que o gravado ainda tenha updated_at igual a expectedUpdatedAt. Tipo e
+// grants não mudam. Devolve application.ErrClientNotFound se ele não existe no tenant
 // e application.ErrClientConflict se outra gravação o alterou desde a leitura.
 func (r *Clients) Update(ctx context.Context, client domain.Client, expectedUpdatedAt time.Time) error {
 	secrets, err := toSecretColumns(client.Secrets)
@@ -102,10 +107,11 @@ func (r *Clients) Update(ctx context.Context, client domain.Client, expectedUpda
 	err = postgres.InTenant(ctx, r.pool, client.TenantID.String(), func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx,
 			`UPDATE clients SET name = $3, redirect_uris = $4, secret_hash = $5, previous_secret_hash = $6,
-			   previous_secret_expires_at = $7, updated_at = $8
-			 WHERE tenant_id = $1 AND id = $2 AND updated_at = $9`,
+			   previous_secret_expires_at = $7, allowed_scopes = $8, default_scopes = $9, updated_at = $10
+			 WHERE tenant_id = $1 AND id = $2 AND updated_at = $11`,
 			client.TenantID.String(), client.ID.String(), client.Name.String(), client.Settings.RedirectURIs.Strings(),
-			secrets.current, secrets.previous, secrets.previousExpiresAt, client.UpdatedAt, expectedUpdatedAt,
+			secrets.current, secrets.previous, secrets.previousExpiresAt,
+			encodeScopes(client.Scopes.Allowed), encodeScopes(client.Scopes.Default), client.UpdatedAt, expectedUpdatedAt,
 		)
 		if err != nil {
 			return err
@@ -199,11 +205,11 @@ func toSecretColumns(secrets []domain.Secret) (secretColumns, error) {
 // um dado corrompido no banco vire erro em vez de client inválido.
 func scanClient(row pgx.Row) (domain.Client, error) {
 	var rawTenant, rawID, rawName, rawType string
-	var grants, uris []string
+	var grants, uris, allowed, defaults []string
 	var secrets secretColumns
 	var createdAt, updatedAt time.Time
 	if err := row.Scan(&rawTenant, &rawID, &rawName, &rawType, &grants, &uris,
-		&secrets.current, &secrets.previous, &secrets.previousExpiresAt, &createdAt, &updatedAt); err != nil {
+		&secrets.current, &secrets.previous, &secrets.previousExpiresAt, &allowed, &defaults, &createdAt, &updatedAt); err != nil {
 		return domain.Client{}, err
 	}
 
@@ -227,10 +233,47 @@ func scanClient(row pgx.Row) (domain.Client, error) {
 	if err != nil {
 		return domain.Client{}, err
 	}
+	scopes, err := parseClientScopes(allowed, defaults)
+	if err != nil {
+		return domain.Client{}, err
+	}
 	return domain.Client{
-		ID: id, TenantID: tenantID, Name: name, Settings: settings, Secrets: parsedSecrets,
+		ID: id, TenantID: tenantID, Name: name, Settings: settings, Secrets: parsedSecrets, Scopes: scopes,
 		CreatedAt: createdAt.UTC(), UpdatedAt: updatedAt.UTC(),
 	}, nil
+}
+
+func encodeScopes(scopes domain.Scopes) []string {
+	encoded := make([]string, 0, len(scopes))
+	for _, scope := range scopes {
+		encoded = append(encoded, scope.APIID()+scopeSeparator+scope.Permission())
+	}
+	return encoded
+}
+
+func decodeScopes(raw []string) (domain.Scopes, error) {
+	list := make([]domain.Scope, 0, len(raw))
+	for _, entry := range raw {
+		rawAPI, rawPermission, _ := strings.Cut(entry, scopeSeparator)
+		scope, err := domain.NewScope(rawAPI, rawPermission)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, scope)
+	}
+	return domain.NewScopes(list)
+}
+
+func parseClientScopes(rawAllowed, rawDefaults []string) (domain.ClientScopes, error) {
+	allowed, err := decodeScopes(rawAllowed)
+	if err != nil {
+		return domain.ClientScopes{}, err
+	}
+	defaults, err := decodeScopes(rawDefaults)
+	if err != nil {
+		return domain.ClientScopes{}, err
+	}
+	return domain.NewClientScopes(allowed, defaults)
 }
 
 func parseSettings(rawType string, rawGrants, rawURIs []string) (domain.Settings, error) {

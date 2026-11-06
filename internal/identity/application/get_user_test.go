@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/diegodesousas841/authenticator/internal/identity/application"
-	"github.com/diegodesousas841/authenticator/internal/identity/domain"
 )
 
 func TestGetUserReturnsUser(t *testing.T) {
@@ -29,8 +28,8 @@ func TestGetUserFailures(t *testing.T) {
 		{application.GetUserInput{TenantID: tenantA, ID: beaID}, application.ErrUserNotFound},
 		// O usuário existe, mas é de outro tenant.
 		{application.GetUserInput{TenantID: tenantB, ID: anaID}, application.ErrUserNotFound},
-		{application.GetUserInput{TenantID: tenantA, ID: "ana"}, domain.ErrInvalidUserID},
-		{application.GetUserInput{TenantID: "acme", ID: anaID}, domain.ErrInvalidTenantID},
+		{application.GetUserInput{TenantID: tenantA, ID: "ana"}, application.ErrUserNotFound},
+		{application.GetUserInput{TenantID: "acme", ID: anaID}, application.ErrTenantNotFound},
 	}
 	uc := application.NewGetUser(newFakeUsers(user(t, tenantA, anaID, "ana@acme.com")))
 	for _, tt := range tests {

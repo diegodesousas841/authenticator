@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/diegodesousas841/authenticator/internal/identity/domain"
@@ -17,7 +16,7 @@ const (
 
 // ErrInvalidPagination indica um cursor que não é ID de usuário ou um limite
 // negativo.
-var ErrInvalidPagination = errors.New("paginação inválida: o cursor precisa ser um ID de usuário e o limite não pode ser negativo")
+const ErrInvalidPagination domain.Error = "invalid_pagination"
 
 // ListUsersInput pede uma página de usuários do tenant: os de ID maior que
 // After, até Limit. Limit zero usa DefaultUserLimit, e acima de MaxUserLimit é
@@ -46,12 +45,12 @@ func NewListUsers(users UserLister) *ListUsers {
 	return &ListUsers{users: users}
 }
 
-// Execute devolve a página pedida. Devolve domain.ErrInvalidTenantID ou
+// Execute devolve a página pedida. Devolve ErrTenantNotFound ou
 // ErrInvalidPagination, embrulhados.
 func (uc *ListUsers) Execute(ctx context.Context, in ListUsersInput) (ListUsersOutput, error) {
 	tenantID, err := domain.ParseTenantID(in.TenantID)
 	if err != nil {
-		return ListUsersOutput{}, fmt.Errorf("listando usuários: %w", err)
+		return ListUsersOutput{}, fmt.Errorf("listando usuários: %w: %w", ErrTenantNotFound, err)
 	}
 	after, limit, err := userPage(in)
 	if err != nil {

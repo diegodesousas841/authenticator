@@ -5,22 +5,21 @@ package application
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/diegodesousas841/authenticator/internal/identity/domain"
 )
 
-var (
+const (
 	// ErrUserNotFound indica um usuário que não existe no tenant.
-	ErrUserNotFound = errors.New("usuário não encontrado")
+	ErrUserNotFound domain.Error = "user_not_found"
 	// ErrEmailTaken indica um e-mail já usado por outro usuário do tenant.
-	ErrEmailTaken = errors.New("e-mail já usado por outro usuário do tenant")
+	ErrEmailTaken domain.Error = "email_taken"
 	// ErrTenantNotFound indica um tenant que não existe.
-	ErrTenantNotFound = errors.New("tenant não encontrado")
+	ErrTenantNotFound domain.Error = "tenant_not_found"
 	// ErrInvalidCredentials indica e-mail ou senha incorretos, sem dizer qual
 	// dos dois, para não revelar quais e-mails existem no tenant.
-	ErrInvalidCredentials = errors.New("e-mail ou senha incorretos")
+	ErrInvalidCredentials domain.Error = "invalid_credentials" //nolint:gosec // G101: é o código público do erro, não uma credencial.
 )
 
 // UserCreator grava usuários novos.

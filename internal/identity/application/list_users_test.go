@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/diegodesousas841/authenticator/internal/identity/application"
-	"github.com/diegodesousas841/authenticator/internal/identity/domain"
 )
 
 func TestListUsersPagesByIDWithinTenant(t *testing.T) {
@@ -65,7 +64,7 @@ func TestListUsersRejectsInvalidInput(t *testing.T) {
 	}{
 		{application.ListUsersInput{TenantID: tenantA, Limit: -1}, application.ErrInvalidPagination},
 		{application.ListUsersInput{TenantID: tenantA, After: "ana@acme.com"}, application.ErrInvalidPagination},
-		{application.ListUsersInput{TenantID: "acme"}, domain.ErrInvalidTenantID},
+		{application.ListUsersInput{TenantID: "acme"}, application.ErrTenantNotFound},
 	}
 	for _, tt := range tests {
 		if _, err := application.NewListUsers(newFakeUsers()).Execute(t.Context(), tt.in); !errors.Is(err, tt.want) {

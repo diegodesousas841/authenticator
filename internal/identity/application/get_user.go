@@ -23,16 +23,16 @@ func NewGetUser(users UserFinder) *GetUser {
 	return &GetUser{users: users}
 }
 
-// Execute devolve o usuário. Devolve domain.ErrInvalidTenantID,
-// domain.ErrInvalidUserID ou ErrUserNotFound, embrulhados.
+// Execute devolve o usuário. Devolve ErrTenantNotFound ou ErrUserNotFound,
+// embrulhados, também para um ID malformado, que nunca identificou ninguém.
 func (uc *GetUser) Execute(ctx context.Context, in GetUserInput) (UserOutput, error) {
 	tenantID, err := domain.ParseTenantID(in.TenantID)
 	if err != nil {
-		return UserOutput{}, fmt.Errorf("lendo usuário: %w", err)
+		return UserOutput{}, fmt.Errorf("lendo usuário: %w: %w", ErrTenantNotFound, err)
 	}
 	id, err := domain.ParseUserID(in.ID)
 	if err != nil {
-		return UserOutput{}, fmt.Errorf("lendo usuário do tenant %s: %w", tenantID, err)
+		return UserOutput{}, fmt.Errorf("lendo usuário do tenant %s: %w: %w", tenantID, ErrUserNotFound, err)
 	}
 	user, err := uc.users.FindByID(ctx, tenantID, id)
 	if err != nil {

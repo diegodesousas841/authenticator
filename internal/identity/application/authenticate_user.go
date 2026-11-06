@@ -46,11 +46,11 @@ func NewAuthenticateUser(ctx context.Context, users UserEmailFinder, passwords P
 // Execute devolve o usuário dono do e-mail e da senha. Devolve
 // ErrInvalidCredentials, embrulhado, quando o e-mail não existe no tenant, a
 // senha não confere ou um dos dois nem passa na validação, e
-// domain.ErrInvalidTenantID para um tenant malformado.
+// ErrTenantNotFound para um tenant malformado.
 func (uc *AuthenticateUser) Execute(ctx context.Context, in AuthenticateUserInput) (UserOutput, error) {
 	tenantID, err := domain.ParseTenantID(in.TenantID)
 	if err != nil {
-		return UserOutput{}, fmt.Errorf("autenticando usuário: %w", err)
+		return UserOutput{}, fmt.Errorf("autenticando usuário: %w: %w", ErrTenantNotFound, err)
 	}
 	// O erro de validação não é embrulhado: ele repetiria o e-mail digitado.
 	invalid := fmt.Errorf("autenticando usuário no tenant %s: %w", tenantID, ErrInvalidCredentials)

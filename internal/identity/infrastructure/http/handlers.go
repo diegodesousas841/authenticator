@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/diegodesousas841/authenticator/internal/identity/application"
+	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 )
 
 // UseCase é um caso de uso da aplicação, visto pelo handler que o chama.
@@ -23,22 +24,22 @@ type UseCases struct {
 
 // Handlers atende as rotas de Routes.
 type Handlers struct {
-	logger *slog.Logger
-	uc     UseCases
+	respond *httpserver.Responder
+	uc      UseCases
 }
 
 // NewHandlers monta os handlers. logger registra os erros internos, que não
 // vão para o cliente.
 func NewHandlers(logger *slog.Logger, uc UseCases) *Handlers {
-	return &Handlers{logger: logger, uc: uc}
+	return &Handlers{respond: httpserver.NewResponder(logger, "users", errorStatuses...), uc: uc}
 }
 
 // RegisterUser atende POST / com {"email", "name", "password"}: 201 com o
 // usuário, sem a senha.
 func (h *Handlers) RegisterUser(w http.ResponseWriter, r *http.Request) {
 	var req registerUserRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		h.writeError(w, r, err)
+	if err := httpserver.DecodeJSON(w, r, &req); err != nil {
+		h.respond.Error(w, r, err)
 		return
 	}
 	out, err := h.uc.Register.Execute(r.Context(), application.RegisterUserInput{
@@ -54,7 +55,7 @@ func (h *Handlers) ListUsers(w http.ResponseWriter, r *http.Request) {
 	if values, ok := query["limit"]; ok {
 		limit, err := strconv.ParseInt(values[0], 10, 32)
 		if err != nil {
-			h.writeError(w, r, errMalformedPagination)
+			h.respond.Error(w, r, errMalformedPagination)
 			return
 		}
 		in.Limit = int(limit)
@@ -62,14 +63,14 @@ func (h *Handlers) ListUsers(w http.ResponseWriter, r *http.Request) {
 
 	out, err := h.uc.List.Execute(r.Context(), in)
 	if err != nil {
-		h.writeError(w, r, err)
+		h.respond.Error(w, r, err)
 		return
 	}
 	resp := listUsersResponse{Users: make([]userResponse, 0, len(out.Users)), Next: out.Next}
 	for _, user := range out.Users {
 		resp.Users = append(resp.Users, toUserResponse(user))
 	}
-	h.writeJSON(w, r, http.StatusOK, resp)
+	h.respond.JSON(w, r, http.StatusOK, resp)
 }
 
 // GetUser atende GET /{id}: 200 com o usuário.
@@ -83,8 +84,8 @@ func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
 // writeUser responde o usuário com status, ou o erro do caso de uso.
 func (h *Handlers) writeUser(w http.ResponseWriter, r *http.Request, status int, out application.UserOutput, err error) {
 	if err != nil {
-		h.writeError(w, r, err)
+		h.respond.Error(w, r, err)
 		return
 	}
-	h.writeJSON(w, r, status, toUserResponse(out))
+	h.respond.JSON(w, r, status, toUserResponse(out))
 }

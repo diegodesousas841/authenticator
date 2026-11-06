@@ -1,12 +1,11 @@
 package domain
 
 import (
-	"errors"
 	"fmt"
 )
 
 // ErrInvalidSettings indica um tipo, grants e redirect URIs que não combinam.
-var ErrInvalidSettings = errors.New("configuração de client inválida")
+const ErrInvalidSettings Error = "invalid_client_settings"
 
 // Settings são o tipo, os grants e as redirect URIs de um client, validados
 // juntos: cada regra depende de mais de um deles.

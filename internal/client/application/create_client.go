@@ -38,9 +38,7 @@ func NewCreateClient(clients ClientCreator, ids IDGenerator, secrets SecretGener
 }
 
 // Execute valida a entrada, gera o segredo de um client do tipo confidential e
-// grava o client. Devolve domain.ErrInvalidName,
-// domain.ErrInvalidClientType, domain.ErrInvalidGrantTypes,
-// domain.ErrInvalidRedirectURI, domain.ErrInvalidSettings ou
+// grava o client. Devolve os erros de validação do domínio ou
 // ErrTenantNotFound, embrulhados.
 func (uc *CreateClient) Execute(ctx context.Context, in CreateClientInput) (CreateClientOutput, error) {
 	tenantID, name, settings, err := parseNewClient(in)

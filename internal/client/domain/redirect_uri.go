@@ -16,9 +16,14 @@ const (
 	MaxRedirectURIs = 10
 )
 
-// ErrInvalidRedirectURI indica uma redirect URI fora das formas aceitas ou uma
-// lista repetida ou longa demais.
-const ErrInvalidRedirectURI Error = "invalid_redirect_uri"
+const (
+	// ErrInvalidRedirectURI indica uma redirect URI fora das formas aceitas.
+	ErrInvalidRedirectURI Error = "invalid_redirect_uri"
+	// ErrTooManyRedirectURIs indica mais de MaxRedirectURIs URIs num client.
+	ErrTooManyRedirectURIs Error = "too_many_redirect_uris"
+	// ErrDuplicateRedirectURI indica uma URI repetida na lista.
+	ErrDuplicateRedirectURI Error = "duplicate_redirect_uri"
+)
 
 // RedirectURI é para onde o authenticator devolve o usuário depois do login.
 // Fica como foi cadastrada, porque o /authorize a compara de forma exata.
@@ -84,7 +89,7 @@ type RedirectURIs []RedirectURI
 // MaxRedirectURIs, sem repetição. Uma lista vazia é válida.
 func NewRedirectURIs(raw []string) (RedirectURIs, error) {
 	if len(raw) > MaxRedirectURIs {
-		return nil, fmt.Errorf("%w: no máximo %d por client", ErrInvalidRedirectURI, MaxRedirectURIs)
+		return nil, fmt.Errorf("%w: no máximo %d por client", ErrTooManyRedirectURIs, MaxRedirectURIs)
 	}
 	uris := make(RedirectURIs, 0, len(raw))
 	for _, r := range raw {
@@ -93,7 +98,7 @@ func NewRedirectURIs(raw []string) (RedirectURIs, error) {
 			return nil, err
 		}
 		if slices.Contains(uris, uri) {
-			return nil, fmt.Errorf("%w: %q repetida", ErrInvalidRedirectURI, r)
+			return nil, fmt.Errorf("%w: %q", ErrDuplicateRedirectURI, r)
 		}
 		uris = append(uris, uri)
 	}

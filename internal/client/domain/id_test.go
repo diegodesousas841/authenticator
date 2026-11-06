@@ -48,9 +48,18 @@ func TestNewNameTrimsAndValidates(t *testing.T) {
 	if name, err := domain.NewName("  App da Acme  "); err != nil || name.String() != "App da Acme" {
 		t.Errorf("NewName = %q, %v; quer App da Acme", name, err)
 	}
-	for _, raw := range []string{"", "  ", "App\nAcme", strings.Repeat("a", domain.MaxNameLength+1)} {
-		if _, err := domain.NewName(raw); !errors.Is(err, domain.ErrInvalidName) {
-			t.Errorf("NewName(%q) = %v, quer ErrInvalidName", raw, err)
+	tests := []struct {
+		raw  string
+		want error
+	}{
+		{"", domain.ErrNameRequired},
+		{"  ", domain.ErrNameRequired},
+		{strings.Repeat("a", domain.MaxNameLength+1), domain.ErrNameTooLong},
+		{"App\nAcme", domain.ErrInvalidName},
+	}
+	for _, tt := range tests {
+		if _, err := domain.NewName(tt.raw); !errors.Is(err, tt.want) {
+			t.Errorf("NewName(%.20q) = %v, quer %v", tt.raw, err, tt.want)
 		}
 	}
 }

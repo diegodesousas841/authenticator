@@ -254,9 +254,9 @@ func TestErrorsMapToStatusAndCode(t *testing.T) {
 	}{
 		{domain.ErrInvalidName, http.StatusBadRequest, "invalid_name"},
 		{domain.ErrInvalidClientType, http.StatusBadRequest, "invalid_client_type"},
-		{domain.ErrInvalidGrantTypes, http.StatusBadRequest, "invalid_grant_types"},
+		{domain.ErrUnknownGrantType, http.StatusBadRequest, "unknown_grant_type"},
 		{domain.ErrInvalidRedirectURI, http.StatusBadRequest, "invalid_redirect_uri"},
-		{domain.ErrInvalidSettings, http.StatusBadRequest, "invalid_client_settings"},
+		{domain.ErrRedirectURIRequired, http.StatusBadRequest, "redirect_uri_required"},
 		{application.ErrInvalidPagination, http.StatusBadRequest, "invalid_pagination"},
 		{domain.ErrInvalidSecretGrace, http.StatusBadRequest, "invalid_secret_grace"},
 		{application.ErrTenantNotFound, http.StatusNotFound, "tenant_not_found"},

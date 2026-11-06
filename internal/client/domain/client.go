@@ -71,7 +71,8 @@ func checkSecretForType(clientType ClientType, hash SecretHash) error {
 
 // Update troca o nome e as redirect URIs, que passam de novo pelas regras das
 // Settings. Tipo e grants não mudam. Sem mudança, não toca UpdatedAt. Devolve
-// ErrInvalidSettings, sem alterar o client, se as URIs não servem aos grants.
+// os erros de NewSettings, sem alterar o client, se as URIs não servem aos
+// grants.
 func (c *Client) Update(name Name, uris RedirectURIs, now time.Time) error {
 	settings, err := NewSettings(c.Settings.Type, c.Settings.Grants, uris)
 	if err != nil {

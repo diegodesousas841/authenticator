@@ -75,8 +75,8 @@ func TestUpdateRevalidatesSettings(t *testing.T) {
 
 	client := confidentialClient(t)
 	before := client
-	if err := client.Update(name(t, "Portal"), nil, createdAt.Add(time.Hour)); !errors.Is(err, domain.ErrInvalidSettings) {
-		t.Errorf("Update sem URI com authorization_code = %v, quer ErrInvalidSettings", err)
+	if err := client.Update(name(t, "Portal"), nil, createdAt.Add(time.Hour)); !errors.Is(err, domain.ErrRedirectURIRequired) {
+		t.Errorf("Update sem URI com authorization_code = %v, quer ErrRedirectURIRequired", err)
 	}
 	if client.Name != before.Name || !client.UpdatedAt.Equal(before.UpdatedAt) {
 		t.Errorf("Update recusado mudou o client: %+v", client)

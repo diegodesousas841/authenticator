@@ -74,11 +74,11 @@ func TestCreateClientRejectsInvalidInput(t *testing.T) {
 		want   error
 	}{
 		{func(in *application.CreateClientInput) { in.TenantID = "acme" }, application.ErrTenantNotFound},
-		{func(in *application.CreateClientInput) { in.Name = " " }, domain.ErrInvalidName},
+		{func(in *application.CreateClientInput) { in.Name = " " }, domain.ErrNameRequired},
 		{func(in *application.CreateClientInput) { in.Type = "private" }, domain.ErrInvalidClientType},
-		{func(in *application.CreateClientInput) { in.GrantTypes = []string{"password"} }, domain.ErrInvalidGrantTypes},
+		{func(in *application.CreateClientInput) { in.GrantTypes = []string{"password"} }, domain.ErrUnknownGrantType},
 		{func(in *application.CreateClientInput) { in.RedirectURIs = []string{"http://app.acme.com/cb"} }, domain.ErrInvalidRedirectURI},
-		{func(in *application.CreateClientInput) { in.RedirectURIs = nil }, domain.ErrInvalidSettings},
+		{func(in *application.CreateClientInput) { in.RedirectURIs = nil }, domain.ErrRedirectURIRequired},
 	}
 	for _, tt := range tests {
 		in := portalInput()

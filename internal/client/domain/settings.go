@@ -1,11 +1,19 @@
 package domain
 
-import (
-	"fmt"
+// Erros de um tipo, grants e redirect URIs que não combinam.
+const (
+	// ErrPublicClientCredentialsNotAllowed indica um client público com
+	// client_credentials, que exige segredo.
+	ErrPublicClientCredentialsNotAllowed Error = "public_client_credentials_not_allowed"
+	// ErrRedirectURIRequired indica authorization_code sem redirect URI.
+	ErrRedirectURIRequired Error = "redirect_uri_required"
+	// ErrRedirectURINotAllowed indica redirect URIs sem authorization_code, o
+	// único grant que as usa.
+	ErrRedirectURINotAllowed Error = "redirect_uri_not_allowed"
+	// ErrRefreshTokenRequiresAuthorizationCode indica refresh_token sem
+	// authorization_code, o único grant que o emite.
+	ErrRefreshTokenRequiresAuthorizationCode Error = "refresh_token_requires_authorization_code"
 )
-
-// ErrInvalidSettings indica um tipo, grants e redirect URIs que não combinam.
-const ErrInvalidSettings Error = "invalid_client_settings"
 
 // Settings são o tipo, os grants e as redirect URIs de um client, validados
 // juntos: cada regra depende de mais de um deles.
@@ -15,25 +23,19 @@ type Settings struct {
 	RedirectURIs RedirectURIs
 }
 
-// NewSettings valida as combinações e devolve as Settings. Devolve
-// ErrInvalidSettings, com o motivo, quando:
-//   - um client público pede client_credentials, que exige segredo;
-//   - authorization_code vem sem redirect URI, ou URIs vêm sem ele;
-//   - refresh_token vem sem authorization_code, o único grant que o emite.
+// NewSettings valida as combinações e devolve as Settings, ou o erro da regra
+// que elas quebram.
 func NewSettings(clientType ClientType, grants GrantTypes, uris RedirectURIs) (Settings, error) {
 	code := grants.Has(GrantAuthorizationCode)
-	var reason string
 	switch {
 	case clientType == ClientTypePublic && grants.Has(GrantClientCredentials):
-		reason = "client público não pode usar client_credentials, porque não tem segredo"
+		return Settings{}, ErrPublicClientCredentialsNotAllowed
 	case code && len(uris) == 0:
-		reason = "authorization_code exige ao menos uma redirect URI"
+		return Settings{}, ErrRedirectURIRequired
 	case !code && len(uris) > 0:
-		reason = "redirect URIs só servem ao authorization_code"
+		return Settings{}, ErrRedirectURINotAllowed
 	case grants.Has(GrantRefreshToken) && !code:
-		reason = "refresh_token exige authorization_code"
-	default:
-		return Settings{Type: clientType, Grants: grants, RedirectURIs: uris}, nil
+		return Settings{}, ErrRefreshTokenRequiresAuthorizationCode
 	}
-	return Settings{}, fmt.Errorf("%w: %s", ErrInvalidSettings, reason)
+	return Settings{Type: clientType, Grants: grants, RedirectURIs: uris}, nil
 }

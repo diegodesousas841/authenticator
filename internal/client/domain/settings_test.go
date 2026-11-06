@@ -35,15 +35,16 @@ func TestNewSettingsRejectsInvalidCombinations(t *testing.T) {
 		clientType string
 		grants     []string
 		uris       []string
+		want       error
 	}{
-		"público com client_credentials":       {"public", []string{"client_credentials"}, nil},
-		"authorization_code sem URI":           {"confidential", []string{"authorization_code"}, nil},
-		"URI sem authorization_code":           {"confidential", []string{"client_credentials"}, []string{callback}},
-		"refresh_token sem authorization_code": {"confidential", []string{"client_credentials", "refresh_token"}, nil},
+		"público com client_credentials":       {"public", []string{"client_credentials"}, nil, domain.ErrPublicClientCredentialsNotAllowed},
+		"authorization_code sem URI":           {"confidential", []string{"authorization_code"}, nil, domain.ErrRedirectURIRequired},
+		"URI sem authorization_code":           {"confidential", []string{"client_credentials"}, []string{callback}, domain.ErrRedirectURINotAllowed},
+		"refresh_token sem authorization_code": {"confidential", []string{"client_credentials", "refresh_token"}, nil, domain.ErrRefreshTokenRequiresAuthorizationCode},
 	}
 	for name, tt := range tests {
-		if _, err := newSettings(t, tt.clientType, tt.grants, tt.uris); !errors.Is(err, domain.ErrInvalidSettings) {
-			t.Errorf("%s: NewSettings = %v, quer ErrInvalidSettings", name, err)
+		if _, err := newSettings(t, tt.clientType, tt.grants, tt.uris); !errors.Is(err, tt.want) {
+			t.Errorf("%s: NewSettings = %v, quer %v", name, err, tt.want)
 		}
 	}
 }

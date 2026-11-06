@@ -29,8 +29,7 @@ func NewUpdateClient(clients ClientUpdater, clock Clock) *UpdateClient {
 }
 
 // Execute grava o nome e as URIs novas; sem mudança, não grava nada. Devolve
-// domain.ErrInvalidName, domain.ErrInvalidRedirectURI,
-// domain.ErrInvalidSettings, ErrTenantNotFound, ErrClientNotFound ou
+// os erros de validação do domínio, ErrTenantNotFound, ErrClientNotFound ou
 // ErrClientConflict, embrulhados.
 func (uc *UpdateClient) Execute(ctx context.Context, in UpdateClientInput) (ClientOutput, error) {
 	name, err := domain.NewName(in.Name)

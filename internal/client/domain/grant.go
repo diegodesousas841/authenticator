@@ -45,9 +45,14 @@ const (
 // password ficam de fora, como no OAuth 2.1.
 var knownGrants = []GrantType{GrantAuthorizationCode, GrantClientCredentials, GrantRefreshToken}
 
-// ErrInvalidGrantTypes indica uma lista de grants vazia, repetida ou com um
-// grant fora do perfil.
-const ErrInvalidGrantTypes Error = "invalid_grant_types"
+const (
+	// ErrGrantTypesRequired indica uma lista de grants vazia.
+	ErrGrantTypesRequired Error = "grant_types_required"
+	// ErrUnknownGrantType indica um grant fora do perfil.
+	ErrUnknownGrantType Error = "unknown_grant_type"
+	// ErrDuplicateGrantType indica um grant repetido na lista.
+	ErrDuplicateGrantType Error = "duplicate_grant_type"
+)
 
 // GrantTypes são os grants que um client pode usar, sem repetição e na ordem
 // canônica.
@@ -58,13 +63,16 @@ type GrantTypes struct {
 // ParseGrantTypes valida raw e o devolve como GrantTypes.
 func ParseGrantTypes(raw []string) (GrantTypes, error) {
 	if len(raw) == 0 {
-		return GrantTypes{}, ErrInvalidGrantTypes
+		return GrantTypes{}, ErrGrantTypesRequired
 	}
 	seen := make(map[GrantType]bool, len(raw))
 	for _, r := range raw {
 		grant := GrantType(r)
-		if !slices.Contains(knownGrants, grant) || seen[grant] {
-			return GrantTypes{}, fmt.Errorf("%w: %q", ErrInvalidGrantTypes, r)
+		if !slices.Contains(knownGrants, grant) {
+			return GrantTypes{}, fmt.Errorf("%w: %q", ErrUnknownGrantType, r)
+		}
+		if seen[grant] {
+			return GrantTypes{}, fmt.Errorf("%w: %q", ErrDuplicateGrantType, r)
 		}
 		seen[grant] = true
 	}

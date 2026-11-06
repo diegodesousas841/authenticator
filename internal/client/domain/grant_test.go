@@ -27,15 +27,18 @@ func TestParseGrantTypesKeepsCanonicalOrder(t *testing.T) {
 func TestParseGrantTypesRejectsInvalidList(t *testing.T) {
 	t.Parallel()
 
-	invalid := [][]string{
-		nil,
-		{"password"},
-		{"implicit"},
-		{"authorization_code", "authorization_code"},
+	tests := []struct {
+		raw  []string
+		want error
+	}{
+		{nil, domain.ErrGrantTypesRequired},
+		{[]string{"password"}, domain.ErrUnknownGrantType},
+		{[]string{"implicit"}, domain.ErrUnknownGrantType},
+		{[]string{"authorization_code", "authorization_code"}, domain.ErrDuplicateGrantType},
 	}
-	for _, raw := range invalid {
-		if _, err := domain.ParseGrantTypes(raw); !errors.Is(err, domain.ErrInvalidGrantTypes) {
-			t.Errorf("ParseGrantTypes(%v) = %v, quer ErrInvalidGrantTypes", raw, err)
+	for _, tt := range tests {
+		if _, err := domain.ParseGrantTypes(tt.raw); !errors.Is(err, tt.want) {
+			t.Errorf("ParseGrantTypes(%v) = %v, quer %v", tt.raw, err, tt.want)
 		}
 	}
 }

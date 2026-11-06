@@ -71,14 +71,14 @@ func TestNewRedirectURIsRejectsDuplicatesAndTooMany(t *testing.T) {
 		t.Errorf("NewRedirectURIs(nil) = %v, %v; quer lista vazia", uris, err)
 	}
 	dup := []string{"https://app.acme.com/cb", "https://app.acme.com/cb"}
-	if _, err := domain.NewRedirectURIs(dup); !errors.Is(err, domain.ErrInvalidRedirectURI) {
-		t.Errorf("NewRedirectURIs com repetição = %v, quer ErrInvalidRedirectURI", err)
+	if _, err := domain.NewRedirectURIs(dup); !errors.Is(err, domain.ErrDuplicateRedirectURI) {
+		t.Errorf("NewRedirectURIs com repetição = %v, quer ErrDuplicateRedirectURI", err)
 	}
 	many := make([]string, domain.MaxRedirectURIs+1)
 	for i := range many {
 		many[i] = "https://app.acme.com/cb" + strings.Repeat("x", i)
 	}
-	if _, err := domain.NewRedirectURIs(many); !errors.Is(err, domain.ErrInvalidRedirectURI) {
-		t.Errorf("NewRedirectURIs com %d URIs = %v, quer ErrInvalidRedirectURI", len(many), err)
+	if _, err := domain.NewRedirectURIs(many); !errors.Is(err, domain.ErrTooManyRedirectURIs) {
+		t.Errorf("NewRedirectURIs com %d URIs = %v, quer ErrTooManyRedirectURIs", len(many), err)
 	}
 }

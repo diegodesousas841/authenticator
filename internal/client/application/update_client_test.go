@@ -58,10 +58,10 @@ func TestUpdateClientRejectsInvalidInput(t *testing.T) {
 		change func(*application.UpdateClientInput)
 		want   error
 	}{
-		{func(in *application.UpdateClientInput) { in.Name = " " }, domain.ErrInvalidName},
+		{func(in *application.UpdateClientInput) { in.Name = " " }, domain.ErrNameRequired},
 		{func(in *application.UpdateClientInput) { in.RedirectURIs = []string{"http://app.acme.com/cb"} }, domain.ErrInvalidRedirectURI},
 		// O Portal usa authorization_code, que exige ao menos uma URI.
-		{func(in *application.UpdateClientInput) { in.RedirectURIs = nil }, domain.ErrInvalidSettings},
+		{func(in *application.UpdateClientInput) { in.RedirectURIs = nil }, domain.ErrRedirectURIRequired},
 		{func(in *application.UpdateClientInput) { in.ID = batchID }, application.ErrClientNotFound},
 		{func(in *application.UpdateClientInput) { in.TenantID = tenantB }, application.ErrClientNotFound},
 		{func(in *application.UpdateClientInput) { in.ID = "portal" }, application.ErrClientNotFound},

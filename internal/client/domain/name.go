@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -13,7 +12,7 @@ const MaxNameLength = 100
 
 // ErrInvalidName indica um nome vazio, longo demais ou com caracteres de
 // controle.
-var ErrInvalidName = errors.New("nome de client inválido: use de 1 a 100 caracteres, sem quebras de linha")
+const ErrInvalidName Error = "invalid_name"
 
 // Name é o nome de exibição do client, sem espaços nas pontas. Aparece na tela
 // de consentimento.

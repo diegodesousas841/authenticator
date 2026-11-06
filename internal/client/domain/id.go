@@ -3,7 +3,6 @@
 package domain
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 )
@@ -12,11 +11,11 @@ import (
 // um mesmo ID tenha uma única representação em URLs e no banco.
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
-var (
+const (
 	// ErrInvalidClientID indica um client_id fora da forma canônica de UUID.
-	ErrInvalidClientID = errors.New("ID de client inválido: use um UUID em minúsculas")
+	ErrInvalidClientID Error = "invalid_client_id"
 	// ErrInvalidTenantID indica um ID de tenant fora da forma canônica de UUID.
-	ErrInvalidTenantID = errors.New("ID de tenant inválido: use um UUID em minúsculas")
+	ErrInvalidTenantID Error = "invalid_tenant_id"
 )
 
 // ClientID é o client_id do OAuth. Quem gera o valor é a infraestrutura; o

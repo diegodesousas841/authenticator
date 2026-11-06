@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 )
@@ -18,7 +17,7 @@ const (
 )
 
 // ErrInvalidClientType indica um tipo diferente de confidential e public.
-var ErrInvalidClientType = errors.New("tipo de client inválido: use confidential ou public")
+const ErrInvalidClientType Error = "invalid_client_type"
 
 // ParseClientType valida raw e o devolve como ClientType.
 func ParseClientType(raw string) (ClientType, error) {
@@ -48,7 +47,7 @@ var knownGrants = []GrantType{GrantAuthorizationCode, GrantClientCredentials, Gr
 
 // ErrInvalidGrantTypes indica uma lista de grants vazia, repetida ou com um
 // grant fora do perfil.
-var ErrInvalidGrantTypes = errors.New("grants inválidos: use ao menos um de authorization_code, client_credentials e refresh_token, sem repetir")
+const ErrInvalidGrantTypes Error = "invalid_grant_types"
 
 // GrantTypes são os grants que um client pode usar, sem repetição e na ordem
 // canônica.

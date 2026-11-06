@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"errors"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -19,7 +18,7 @@ const (
 
 // ErrInvalidRedirectURI indica uma redirect URI fora das formas aceitas ou uma
 // lista repetida ou longa demais.
-var ErrInvalidRedirectURI = errors.New("redirect URI inválida: use https, http só em 127.0.0.1 ou [::1], ou um esquema de app em domínio reverso (com.exemplo.app:/callback), sem fragmento")
+const ErrInvalidRedirectURI Error = "invalid_redirect_uri"
 
 // RedirectURI é para onde o authenticator devolve o usuário depois do login.
 // Fica como foi cadastrada, porque o /authorize a compara de forma exata.

@@ -16,16 +16,18 @@ const (
 	MaxSecretGrace = 7 * 24 * time.Hour
 )
 
-var (
+const (
 	// ErrPublicClientSecret indica um segredo num client do tipo public, que não
 	// tem como guardá-lo.
-	ErrPublicClientSecret = errors.New("client do tipo public não tem segredo")
-	// ErrSecretRequired indica um client do tipo confidential sem segredo.
-	ErrSecretRequired = errors.New("client do tipo confidential precisa de segredo")
+	ErrPublicClientSecret Error = "public_client"
 	// ErrInvalidSecretGrace indica um período de graça negativo ou acima de
 	// MaxSecretGrace.
-	ErrInvalidSecretGrace = errors.New("período de graça inválido: use de 0 a 7 dias")
+	ErrInvalidSecretGrace Error = "invalid_secret_grace"
 )
+
+// ErrSecretRequired indica um client do tipo confidential sem segredo. É uma
+// invariante interna: quem cria o client sempre gera o segredo.
+var ErrSecretRequired = errors.New("client do tipo confidential precisa de segredo")
 
 // Client é uma aplicação registrada no tenant para usar o OAuth.
 type Client struct {

@@ -18,9 +18,18 @@ const (
 // redacted substitui senhas e hashes em qualquer formatação.
 const redacted = "[REDACTED]"
 
-// ErrInvalidPassword indica uma senha fora da política. A mensagem nunca
-// repete a senha.
-const ErrInvalidPassword Error = "invalid_password"
+// Erros de uma senha fora da política. Nenhum deles repete a senha.
+const (
+	// ErrPasswordTooShort indica uma senha com menos de MinPasswordLength
+	// caracteres.
+	ErrPasswordTooShort Error = "password_too_short"
+	// ErrPasswordTooLong indica uma senha com mais de MaxPasswordLength
+	// caracteres.
+	ErrPasswordTooLong Error = "password_too_long"
+	// ErrPasswordInvalidCharacters indica uma senha com caracteres de controle
+	// ou UTF-8 inválido.
+	ErrPasswordInvalidCharacters Error = "password_invalid_characters"
+)
 
 // Password é a senha em texto, como foi digitada: espaços contam e não há
 // regras de composição, como recomenda o NIST. Formatada, aparece como
@@ -32,8 +41,13 @@ type Password struct {
 // NewPassword valida raw e o devolve como Password.
 func NewPassword(raw string) (Password, error) {
 	length := utf8.RuneCountInString(raw)
-	if !utf8.ValidString(raw) || length < MinPasswordLength || length > MaxPasswordLength || strings.ContainsFunc(raw, unicode.IsControl) {
-		return Password{}, ErrInvalidPassword
+	switch {
+	case length < MinPasswordLength:
+		return Password{}, ErrPasswordTooShort
+	case length > MaxPasswordLength:
+		return Password{}, ErrPasswordTooLong
+	case !utf8.ValidString(raw) || strings.ContainsFunc(raw, unicode.IsControl):
+		return Password{}, ErrPasswordInvalidCharacters
 	}
 	return Password{value: raw}, nil
 }

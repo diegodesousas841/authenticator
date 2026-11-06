@@ -35,18 +35,22 @@ func TestNewPasswordKeepsValueAsTyped(t *testing.T) {
 func TestNewPasswordRejectsInvalidPassword(t *testing.T) {
 	t.Parallel()
 
-	invalid := []string{
-		"",
-		strings.Repeat("a", domain.MinPasswordLength-1),
-		strings.Repeat("a", domain.MaxPasswordLength+1),
-		strings.Repeat("a", domain.MinPasswordLength) + "\n",
-		strings.Repeat("a", domain.MinPasswordLength) + "\x00",
-		strings.Repeat("a", domain.MinPasswordLength) + "\xff",
+	tests := []struct {
+		raw  string
+		want error
+	}{
+		{"", domain.ErrPasswordTooShort},
+		{strings.Repeat("a", domain.MinPasswordLength-1), domain.ErrPasswordTooShort},
+		{strings.Repeat("a", domain.MaxPasswordLength+1), domain.ErrPasswordTooLong},
+		{strings.Repeat("a", domain.MinPasswordLength) + "\n", domain.ErrPasswordInvalidCharacters},
+		{strings.Repeat("a", domain.MinPasswordLength) + "\x00", domain.ErrPasswordInvalidCharacters},
+		{strings.Repeat("a", domain.MinPasswordLength) + "\xff", domain.ErrPasswordInvalidCharacters},
 	}
-	for _, raw := range invalid {
+	for _, tt := range tests {
+		raw := tt.raw
 		_, err := domain.NewPassword(raw)
-		if !errors.Is(err, domain.ErrInvalidPassword) {
-			t.Errorf("NewPassword(%d bytes) = %v, quer ErrInvalidPassword", len(raw), err)
+		if !errors.Is(err, tt.want) {
+			t.Errorf("NewPassword(%d bytes) = %v, quer %v", len(raw), err, tt.want)
 		}
 		if raw != "" && err != nil && strings.Contains(err.Error(), raw) {
 			t.Errorf("o erro de NewPassword repete a senha: %v", err)

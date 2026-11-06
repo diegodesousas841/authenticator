@@ -33,15 +33,18 @@ func TestNewEmailRejectsInvalidEmail(t *testing.T) {
 	t.Parallel()
 
 	tooLong := strings.Repeat("a", 60) + "@" + strings.Repeat("b", domain.MaxEmailLength-60) + ".com"
-	invalid := []string{
+	malformed := []string{
 		"", "   ", "ana", "@acme.com", "ana@", "ana@@acme.com", "ana@acme@com",
 		"ana silva@acme.com", "ana@acme\n.com", "ana\x00@acme.com", "\xff@acme.com",
-		strings.Repeat("a", domain.MaxEmailLocalLength+1) + "@acme.com",
-		tooLong,
 	}
-	for _, raw := range invalid {
+	for _, raw := range malformed {
 		if _, err := domain.NewEmail(raw); !errors.Is(err, domain.ErrInvalidEmail) {
 			t.Errorf("NewEmail(%q) = %v, quer ErrInvalidEmail", raw, err)
+		}
+	}
+	for _, raw := range []string{tooLong, strings.Repeat("a", domain.MaxEmailLocalLength+1) + "@acme.com"} {
+		if _, err := domain.NewEmail(raw); !errors.Is(err, domain.ErrEmailTooLong) {
+			t.Errorf("NewEmail(%.20q) = %v, quer ErrEmailTooLong", raw, err)
 		}
 	}
 }

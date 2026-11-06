@@ -3,7 +3,6 @@
 package domain
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 )
@@ -22,7 +21,7 @@ const (
 var slugPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
 // ErrInvalidSlug indica um slug fora do padrão.
-var ErrInvalidSlug = errors.New("slug de tenant inválido: use de 3 a 63 letras minúsculas, dígitos e hífens, começando por letra")
+const ErrInvalidSlug Error = "invalid_slug"
 
 // Slug identifica o tenant no issuer (/t/<slug>). É imutável: trocá-lo mudaria
 // o issuer e invalidaria os tokens e clients do tenant.

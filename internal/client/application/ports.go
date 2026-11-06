@@ -19,6 +19,9 @@ var (
 	// ErrClientConflict indica um client que outra requisição alterou entre a
 	// leitura e a gravação.
 	ErrClientConflict = errors.New("client alterado por outra requisição")
+	// ErrInvalidClient indica uma autenticação de client recusada, sem dizer
+	// o motivo: client inexistente, do tipo public ou segredo errado.
+	ErrInvalidClient = errors.New("autenticação do client falhou")
 )
 
 // ClientCreator grava clients novos.
@@ -61,6 +64,13 @@ type SecretGenerator interface {
 // SecretHasher transforma um segredo no hash que fica gravado.
 type SecretHasher interface {
 	Hash(secret domain.ClientSecret) (domain.SecretHash, error)
+}
+
+// SecretVerifier confere um segredo apresentado contra um hash gravado.
+type SecretVerifier interface {
+	// Verify diz se secret é o segredo de hash, comparando em tempo
+	// constante.
+	Verify(hash domain.SecretHash, secret domain.ClientSecret) bool
 }
 
 // IDGenerator gera IDs novos de client, que são também o client_id do OAuth.

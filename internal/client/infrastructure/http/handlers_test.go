@@ -27,6 +27,8 @@ const (
 	clientsPath = "/admin/tenants/" + tenantID + "/clients"
 	// issued é o segredo que o caso de uso devolve na criação.
 	issued = "segredo-gerado-1"
+	// rotated é o segredo que o caso de uso devolve na rotação.
+	rotated = "segredo-gerado-2"
 )
 
 var (
@@ -145,13 +147,99 @@ func TestListClientsRejectsMalformedLimit(t *testing.T) {
 	}
 }
 
+// PUT troca o estado editável inteiro: nome e redirect URIs.
+func TestUpdateClientPassesNameAndURIs(t *testing.T) {
+	t.Parallel()
+
+	uc := unexpectedUseCases(t)
+	var got application.UpdateClientInput
+	uc.Update = useCase[application.UpdateClientInput, application.ClientOutput](
+		func(_ context.Context, in application.UpdateClientInput) (application.ClientOutput, error) {
+			got = in
+			return portal, nil
+		})
+
+	rec := serve(uc, http.MethodPut, clientsPath+"/"+portalID,
+		`{"name":"Portal","redirect_uris":["https://portal.acme.com/callback"]}`)
+
+	assertResponse(t, rec, http.StatusOK, portalJSON)
+	want := application.UpdateClientInput{TenantID: tenantID, ID: portalID, Name: "Portal", RedirectURIs: portal.RedirectURIs}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("caso de uso recebeu %+v, quer %+v", got, want)
+	}
+}
+
+// O segredo novo sai uma única vez, com o prazo do anterior.
+func TestRotateClientSecretRespondsNewSecret(t *testing.T) {
+	t.Parallel()
+
+	uc := unexpectedUseCases(t)
+	var got application.RotateClientSecretInput
+	uc.Rotate = useCase[application.RotateClientSecretInput, application.RotateClientSecretOutput](
+		func(_ context.Context, in application.RotateClientSecretInput) (application.RotateClientSecretOutput, error) {
+			got = in
+			return application.RotateClientSecretOutput{
+				Client: portal, Secret: rotated, PreviousSecretExpiresAt: createdAt.Add(time.Hour),
+			}, nil
+		})
+
+	rec := serve(uc, http.MethodPost, clientsPath+"/"+portalID+"/secret", `{"grace_seconds":3600}`)
+
+	assertResponse(t, rec, http.StatusOK, `{`+portalFields+`,"client_secret":"`+rotated+`",`+
+		`"previous_secret_expires_at":"2026-11-02T13:00:00Z"}`)
+	if got.TenantID != tenantID || got.ID != portalID || got.Grace == nil || *got.Grace != time.Hour {
+		t.Errorf("caso de uso recebeu %+v, quer o tenant, o ID e Grace de 1h", got)
+	}
+}
+
+// Sem corpo, a rotação usa o período de graça padrão. Sem segredo anterior
+// valendo, a resposta não traz o prazo.
+func TestRotateClientSecretWithoutBodyUsesDefaultGrace(t *testing.T) {
+	t.Parallel()
+
+	uc := unexpectedUseCases(t)
+	var got application.RotateClientSecretInput
+	uc.Rotate = useCase[application.RotateClientSecretInput, application.RotateClientSecretOutput](
+		func(_ context.Context, in application.RotateClientSecretInput) (application.RotateClientSecretOutput, error) {
+			got = in
+			return application.RotateClientSecretOutput{Client: portal, Secret: rotated}, nil
+		})
+
+	rec := serve(uc, http.MethodPost, clientsPath+"/"+portalID+"/secret", "")
+
+	assertResponse(t, rec, http.StatusOK, `{`+portalFields+`,"client_secret":"`+rotated+`"}`)
+	if got.Grace != nil {
+		t.Errorf("Grace = %s, quer nil para o padrão", *got.Grace)
+	}
+}
+
+// grace_seconds fora de 0 a 7 dias nem chega ao caso de uso. 18446744074
+// segundos, convertidos em Duration sem conferir, dariam a volta no int64 e
+// virariam 0,29 s, um período válido.
+func TestRotateClientSecretRejectsGraceOutOfRange(t *testing.T) {
+	t.Parallel()
+
+	for _, seconds := range []string{"-1", "604801", "18446744074"} {
+		rec := serve(unexpectedUseCases(t), http.MethodPost, clientsPath+"/"+portalID+"/secret", `{"grace_seconds":`+seconds+`}`)
+		if got := decodeError(t, rec, http.StatusBadRequest); got.Error != "invalid_secret_grace" {
+			t.Errorf("grace_seconds %s = %+v, quer invalid_secret_grace", seconds, got)
+		}
+	}
+}
+
 func TestMalformedBodyResponds400(t *testing.T) {
 	t.Parallel()
 
 	for _, body := range []string{"{", `{"name":"Portal","extra":1}`, `{"name":"Portal"}{}`, `[]`, `{"grant_types":"authorization_code"}`} {
-		rec := serve(unexpectedUseCases(t), http.MethodPost, clientsPath, body)
-		if got := decodeError(t, rec, http.StatusBadRequest); got.Error != "invalid_json" {
-			t.Errorf("POST com %q = %+v, quer invalid_json", body, got)
+		for _, req := range []struct{ method, path string }{
+			{http.MethodPost, clientsPath},
+			{http.MethodPut, clientsPath + "/" + portalID},
+			{http.MethodPost, clientsPath + "/" + portalID + "/secret"},
+		} {
+			rec := serve(unexpectedUseCases(t), req.method, req.path, body)
+			if got := decodeError(t, rec, http.StatusBadRequest); got.Error != "invalid_json" {
+				t.Errorf("%s %s com %q = %+v, quer invalid_json", req.method, req.path, body, got)
+			}
 		}
 	}
 }
@@ -170,8 +258,11 @@ func TestErrorsMapToStatusAndCode(t *testing.T) {
 		{domain.ErrInvalidRedirectURI, http.StatusBadRequest, "invalid_redirect_uri"},
 		{domain.ErrInvalidSettings, http.StatusBadRequest, "invalid_client_settings"},
 		{application.ErrInvalidPagination, http.StatusBadRequest, "invalid_pagination"},
+		{domain.ErrInvalidSecretGrace, http.StatusBadRequest, "invalid_secret_grace"},
 		{application.ErrTenantNotFound, http.StatusNotFound, "tenant_not_found"},
 		{application.ErrClientNotFound, http.StatusNotFound, "client_not_found"},
+		{application.ErrClientConflict, http.StatusConflict, "client_conflict"},
+		{domain.ErrPublicClientSecret, http.StatusConflict, "public_client"},
 		// IDs malformados na URL nunca identificaram um tenant ou um client.
 		{domain.ErrInvalidTenantID, http.StatusNotFound, "tenant_not_found"},
 		{domain.ErrInvalidClientID, http.StatusNotFound, "client_not_found"},
@@ -217,6 +308,8 @@ func unexpectedUseCases(t *testing.T) clienthttp.UseCases {
 		Create: unexpected[application.CreateClientInput, application.CreateClientOutput](t),
 		Get:    unexpected[application.GetClientInput, application.ClientOutput](t),
 		List:   unexpected[application.ListClientsInput, application.ListClientsOutput](t),
+		Update: unexpected[application.UpdateClientInput, application.ClientOutput](t),
+		Rotate: unexpected[application.RotateClientSecretInput, application.RotateClientSecretOutput](t),
 	}
 }
 

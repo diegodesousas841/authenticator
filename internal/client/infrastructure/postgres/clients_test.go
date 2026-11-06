@@ -24,6 +24,7 @@ const (
 
 	portalID = "0b6f3c2e-6d0a-4a39-9d43-6a1f0e3c8c01"
 	spaID    = "0b6f3c2e-6d0a-4a39-9d43-6a1f0e3c8c02"
+	batchID  = "0b6f3c2e-6d0a-4a39-9d43-6a1f0e3c8c03"
 )
 
 // createdAt tem precisão de microssegundos, como o timestamptz do Postgres.
@@ -103,6 +104,108 @@ func TestClientsAreIsolatedByTenant(t *testing.T) {
 		if got := countAllClients(t, pool, tenant); got != want {
 			t.Errorf("SELECT sem filtro no tenant %s enxerga %d clients, quer %d", tenant, got, want)
 		}
+	}
+}
+
+// A edição troca nome e URIs, e a rotação troca os segredos: Update grava
+// tudo isso numa linha só.
+func TestClientsUpdateSavesChanges(t *testing.T) {
+	t.Parallel()
+
+	clients := clientpg.NewClients(migratedAppPool(t))
+	if err := clients.Create(t.Context(), newClient(t, tenantA, portalID)); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	read := mustFind(t, clients, tenantA, portalID)
+
+	changed := read
+	uris, err := domain.NewRedirectURIs([]string{"https://novo.acme.com/callback"})
+	if err != nil {
+		t.Fatalf("NewRedirectURIs: %v", err)
+	}
+	if err := changed.Update(mustName(t, "Portal novo"), uris, createdAt.Add(time.Minute)); err != nil {
+		t.Fatalf("Client.Update: %v", err)
+	}
+	if err := changed.RotateSecret(mustHash(t, "sha256$novo"), createdAt.Add(time.Minute), time.Hour); err != nil {
+		t.Fatalf("RotateSecret: %v", err)
+	}
+	if err := clients.Update(t.Context(), changed, read.UpdatedAt); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	if got := mustFind(t, clients, tenantA, portalID); !reflect.DeepEqual(got, changed) {
+		t.Errorf("FindByID depois do Update = %+v, quer %+v", got, changed)
+	}
+}
+
+// Duas mudanças a partir da mesma leitura: a segunda recebe ErrClientConflict
+// e não apaga a primeira.
+func TestClientsUpdateRejectsStaleClient(t *testing.T) {
+	t.Parallel()
+
+	clients := clientpg.NewClients(migratedAppPool(t))
+	if err := clients.Create(t.Context(), newClient(t, tenantA, portalID)); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	read := mustFind(t, clients, tenantA, portalID)
+
+	first := rename(t, read, "Primeira", createdAt.Add(time.Minute))
+	if err := clients.Update(t.Context(), first, read.UpdatedAt); err != nil {
+		t.Fatalf("primeiro Update: %v", err)
+	}
+	second := rename(t, read, "Segunda", createdAt.Add(2*time.Minute))
+	if err := clients.Update(t.Context(), second, read.UpdatedAt); !errors.Is(err, application.ErrClientConflict) {
+		t.Errorf("Update com leitura antiga = %v, quer ErrClientConflict", err)
+	}
+	if got := mustFind(t, clients, tenantA, portalID); got.Name.String() != "Primeira" {
+		t.Errorf("nome gravado = %s, quer Primeira", got.Name)
+	}
+}
+
+// Um client de outro tenant é, para o repositório, um client que não existe.
+func TestClientsUpdateReportsUnknownClient(t *testing.T) {
+	t.Parallel()
+
+	clients := clientpg.NewClients(migratedAppPool(t))
+	portal := newClient(t, tenantA, portalID)
+	if err := clients.Update(t.Context(), portal, portal.UpdatedAt); !errors.Is(err, application.ErrClientNotFound) {
+		t.Errorf("Update de client inexistente = %v, quer ErrClientNotFound", err)
+	}
+
+	if err := clients.Create(t.Context(), portal); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	stolen := portal
+	stolen.TenantID = mustTenantID(t, tenantB)
+	if err := clients.Update(t.Context(), stolen, portal.UpdatedAt); !errors.Is(err, application.ErrClientNotFound) {
+		t.Errorf("Update pelo tenant B = %v, quer ErrClientNotFound", err)
+	}
+}
+
+func TestClientsListPagesByID(t *testing.T) {
+	t.Parallel()
+
+	clients := clientpg.NewClients(migratedAppPool(t))
+	for _, client := range []domain.Client{
+		newClient(t, tenantA, batchID),
+		newClient(t, tenantA, portalID),
+		newPublicClient(t, tenantA, spaID),
+	} {
+		if err := clients.Create(t.Context(), client); err != nil {
+			t.Fatalf("Create(%s): %v", client.ID, err)
+		}
+	}
+	tenant := mustTenantID(t, tenantA)
+
+	first, err := clients.List(t.Context(), tenant, domain.ClientID{}, 2)
+	if err != nil || len(first) != 2 || first[0].ID.String() != portalID || first[1].ID.String() != spaID {
+		t.Fatalf("List(início, 2) = %+v, %v; quer portal e spa", first, err)
+	}
+	rest, err := clients.List(t.Context(), tenant, first[1].ID, 2)
+	if err != nil || len(rest) != 1 || rest[0].ID.String() != batchID {
+		t.Errorf("List(spa, 2) = %+v, %v; quer batch", rest, err)
+	}
+	if page, err := clients.List(t.Context(), mustTenantID(t, tenantB), domain.ClientID{}, 10); err != nil || len(page) != 0 {
+		t.Errorf("List pelo tenant B = %+v, %v; quer vazia", page, err)
 	}
 }
 
@@ -225,4 +328,38 @@ func mustTenantID(t *testing.T, raw string) domain.TenantID {
 		t.Fatalf("ParseTenantID(%q): %v", raw, err)
 	}
 	return id
+}
+
+func mustFind(t *testing.T, clients *clientpg.Clients, tenant, id string) domain.Client {
+	t.Helper()
+
+	clientID, err := domain.ParseClientID(id)
+	if err != nil {
+		t.Fatalf("ParseClientID(%q): %v", id, err)
+	}
+	client, err := clients.FindByID(t.Context(), mustTenantID(t, tenant), clientID)
+	if err != nil {
+		t.Fatalf("FindByID: %v", err)
+	}
+	return client
+}
+
+// rename devolve uma cópia de client com outro nome, como faria uma edição.
+func rename(t *testing.T, client domain.Client, name string, now time.Time) domain.Client {
+	t.Helper()
+
+	if err := client.Update(mustName(t, name), client.Settings.RedirectURIs, now); err != nil {
+		t.Fatalf("Client.Update: %v", err)
+	}
+	return client
+}
+
+func mustName(t *testing.T, raw string) domain.Name {
+	t.Helper()
+
+	name, err := domain.NewName(raw)
+	if err != nil {
+		t.Fatalf("NewName(%q): %v", raw, err)
+	}
+	return name
 }

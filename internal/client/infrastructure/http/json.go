@@ -86,8 +86,7 @@ type listClientsResponse struct {
 }
 
 type errorResponse struct {
-	Error   string `json:"error"`
-	Message string `json:"message"`
+	Error string `json:"error"`
 }
 
 func toClientResponse(c application.ClientOutput) clientResponse {
@@ -135,17 +134,17 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	return nil
 }
 
-// writeError responde o erro com o status do seu tipo. Um erro desconhecido
-// vira 500 com mensagem genérica, e o detalhe vai só para o log.
+// writeError responde o código e o status do erro. Um erro desconhecido vira
+// 500 com código genérico, e o detalhe vai só para o log.
 func (h *Handlers) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	for _, known := range errorStatuses {
 		if errors.Is(err, known.err) {
-			h.writeJSON(w, r, known.status, errorResponse{Error: known.code, Message: err.Error()})
+			h.writeJSON(w, r, known.status, errorResponse{Error: known.code})
 			return
 		}
 	}
 	h.logger.ErrorContext(r.Context(), "erro interno na API de clients", "erro", err, "rota", r.URL.Path)
-	h.writeJSON(w, r, http.StatusInternalServerError, errorResponse{Error: "internal_error", Message: "erro interno"})
+	h.writeJSON(w, r, http.StatusInternalServerError, errorResponse{Error: "internal_error"})
 }
 
 func (h *Handlers) writeJSON(w http.ResponseWriter, r *http.Request, status int, body any) {

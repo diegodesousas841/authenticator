@@ -50,6 +50,7 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 
 Decidir antes da stack indicada:
 
+- **Formato dos erros da API** (stack 4): hoje as respostas trazem `error` (código em slug) e `message` (texto em português). Decidido: a API retorna apenas o código de erro, em slug `snake_case` e sem números, como os códigos do OAuth (`invalid_grant`), e o texto em português deixa de ser retornado. A discutir: como a mudança chega a `tenant`, `identity` e `client`.
 - **Bootstrap do tenant de sistema** (stack 10, adiado da stack 1): como nasce o primeiro administrador? Uma sugestão é um comando `cmd/admin` que cria o tenant de sistema e um usuário, uma única vez.
 - **Páginas de login e consentimento** (stack 7): HTML mínimo com `html/template` servido pelo `cmd/api`, ou um frontend separado?
 - **Fluxos de conta** (depois da stack 9): verificação de e-mail, recuperação de senha e MFA exigem envio de e-mail, um contexto novo.

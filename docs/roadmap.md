@@ -47,6 +47,11 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 - **Scopes dos clients na stack 4** (decidido antes da stack 3): os scopes permitidos e o conjunto padrão de cada client apontam para permissões de APIs, e entram junto com elas, quando dá para validar que existem.
 - **Redirect URI de loopback aceita qualquer porta** (anotado antes da stack 3, vale para a stack 7): o RFC 8252 exige isso para apps nativos, uma exceção à comparação exata da ADR 0007.
 - **Erros identificados por códigos** (decidido antes da stack 4): a API retorna só o código de erro, um por regra de negócio, definido onde o erro nasce. Veja a [ADR 0009](adr/0009-codigos-de-erro.md).
+- **Modelo de access** (decidido na stack 4, detalha a ADR 0006):
+  - o identificador da API é o `audience`, uma URL https única no tenant;
+  - na v1 uma permissão não sai da API, nem uma API ou um papel são apagados, para que nada aponte para algo que sumiu;
+  - um papel guarda pares de API e permissão, porque duas APIs podem declarar o mesmo nome;
+  - ao atribuir um papel, `access` confere o usuário ou client chamando a aplicação de `identity` e de `client`.
 
 ## Pontos em aberto
 

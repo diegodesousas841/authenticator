@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/diegodesousas841/authenticator/internal/identity/application"
-	"github.com/diegodesousas841/authenticator/internal/identity/domain"
 )
 
 func newAuthenticateUser(t *testing.T, users *fakeUsers, hasher *fakeHasher) *application.AuthenticateUser {
@@ -88,8 +87,8 @@ func TestAuthenticateUserRejectsMalformedTenant(t *testing.T) {
 
 	uc := newAuthenticateUser(t, newFakeUsers(), &fakeHasher{})
 	in := application.AuthenticateUserInput{TenantID: "acme", Email: "ana@acme.com", Password: secret}
-	if _, err := uc.Execute(t.Context(), in); !errors.Is(err, domain.ErrInvalidTenantID) {
-		t.Errorf("Execute = %v, quer ErrInvalidTenantID", err)
+	if _, err := uc.Execute(t.Context(), in); !errors.Is(err, application.ErrTenantNotFound) {
+		t.Errorf("Execute = %v, quer ErrTenantNotFound", err)
 	}
 }
 

@@ -29,13 +29,13 @@ func NewRegisterUser(users UserCreator, hasher PasswordHasher, ids IDGenerator, 
 }
 
 // Execute valida a entrada, calcula o hash da senha e grava o usuário. Devolve
-// domain.ErrInvalidTenantID, domain.ErrInvalidEmail, domain.ErrInvalidName,
-// domain.ErrInvalidPassword, ErrEmailTaken ou ErrTenantNotFound, embrulhados.
+// domain.ErrInvalidEmail, domain.ErrInvalidName, domain.ErrInvalidPassword,
+// ErrEmailTaken ou ErrTenantNotFound, embrulhados.
 func (uc *RegisterUser) Execute(ctx context.Context, in RegisterUserInput) (UserOutput, error) {
 	// Tudo é validado antes do hash, que é caro.
 	tenantID, err := domain.ParseTenantID(in.TenantID)
 	if err != nil {
-		return UserOutput{}, fmt.Errorf("cadastrando usuário: %w", err)
+		return UserOutput{}, fmt.Errorf("cadastrando usuário: %w: %w", ErrTenantNotFound, err)
 	}
 	email, err := domain.NewEmail(in.Email)
 	if err != nil {

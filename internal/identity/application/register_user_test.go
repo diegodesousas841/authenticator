@@ -41,7 +41,7 @@ func TestRegisterUserRejectsInvalidInputBeforeHashing(t *testing.T) {
 		change func(*application.RegisterUserInput)
 		want   error
 	}{
-		{func(in *application.RegisterUserInput) { in.TenantID = "acme" }, domain.ErrInvalidTenantID},
+		{func(in *application.RegisterUserInput) { in.TenantID = "acme" }, application.ErrTenantNotFound},
 		{func(in *application.RegisterUserInput) { in.Email = "ana" }, domain.ErrInvalidEmail},
 		{func(in *application.RegisterUserInput) { in.Name = " " }, domain.ErrInvalidName},
 		{func(in *application.RegisterUserInput) { in.Password = "curta" }, domain.ErrInvalidPassword},

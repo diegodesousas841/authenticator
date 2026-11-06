@@ -278,13 +278,8 @@ func TestErrorsMapToStatusAndCode(t *testing.T) {
 					return application.ClientOutput{}, fmt.Errorf("contexto: %w", tt.err)
 				})
 
-			body := decodeError(t, serve(uc, http.MethodGet, clientsPath+"/"+portalID, ""), tt.status)
-			if body.Error != tt.code || body.Message == "" {
-				t.Errorf("corpo = %+v, quer o código %s e uma mensagem", body, tt.code)
-			}
-			if tt.status == http.StatusInternalServerError && strings.Contains(body.Message, "conexão") {
-				t.Errorf("mensagem = %q, não deveria expor o erro interno", body.Message)
-			}
+			rec := serve(uc, http.MethodGet, clientsPath+"/"+portalID, "")
+			assertResponse(t, rec, tt.status, fmt.Sprintf(`{"error":%q}`, tt.code))
 		})
 	}
 }
@@ -335,8 +330,7 @@ func assertResponse(t *testing.T, rec *httptest.ResponseRecorder, status int, bo
 }
 
 type errorBody struct {
-	Error   string `json:"error"`
-	Message string `json:"message"`
+	Error string `json:"error"`
 }
 
 func decodeError(t *testing.T, rec *httptest.ResponseRecorder, status int) errorBody {

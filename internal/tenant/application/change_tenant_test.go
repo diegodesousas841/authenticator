@@ -34,8 +34,8 @@ func TestRenameTenantRejectsInvalidName(t *testing.T) {
 
 	tenants := newFakeTenants(tenant(t, acmeID, "acme", "Acme"))
 	_, err := application.NewRenameTenant(tenants, fakeClock{later}).Execute(t.Context(), application.RenameTenantInput{ID: acmeID, Name: ""})
-	if !errors.Is(err, domain.ErrInvalidName) || tenants.writes != 0 {
-		t.Errorf("Execute = %v com %d gravações, quer ErrInvalidName sem gravar", err, tenants.writes)
+	if !errors.Is(err, domain.ErrNameRequired) || tenants.writes != 0 {
+		t.Errorf("Execute = %v com %d gravações, quer ErrNameRequired sem gravar", err, tenants.writes)
 	}
 }
 

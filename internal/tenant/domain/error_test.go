@@ -15,7 +15,11 @@ func TestErrorsExposeTheirCode(t *testing.T) {
 		err  error
 		code string
 	}{
+		{domain.ErrSlugTooShort, "slug_too_short"},
+		{domain.ErrSlugTooLong, "slug_too_long"},
 		{domain.ErrInvalidSlug, "invalid_slug"},
+		{domain.ErrNameRequired, "name_required"},
+		{domain.ErrNameTooLong, "name_too_long"},
 		{domain.ErrInvalidName, "invalid_name"},
 		{domain.ErrInvalidID, "invalid_tenant_id"},
 	}

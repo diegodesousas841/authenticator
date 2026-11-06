@@ -30,13 +30,25 @@ func TestNewSlugAcceptsDNSLabel(t *testing.T) {
 func TestNewSlugRejectsInvalidSlug(t *testing.T) {
 	t.Parallel()
 
-	invalid := []string{
-		"", "ab", "Acme", "1acme", "-acme", "acme-", "ac--me", "acme_corp", "acme corp", "açme",
-		strings.Repeat("a", domain.MaxSlugLength+1),
+	tests := []struct {
+		raw  string
+		want error
+	}{
+		{"", domain.ErrSlugTooShort},
+		{"ab", domain.ErrSlugTooShort},
+		{strings.Repeat("a", domain.MaxSlugLength+1), domain.ErrSlugTooLong},
+		{"Acme", domain.ErrInvalidSlug},
+		{"1acme", domain.ErrInvalidSlug},
+		{"-acme", domain.ErrInvalidSlug},
+		{"acme-", domain.ErrInvalidSlug},
+		{"ac--me", domain.ErrInvalidSlug},
+		{"acme_corp", domain.ErrInvalidSlug},
+		{"acme corp", domain.ErrInvalidSlug},
+		{"açme", domain.ErrInvalidSlug},
 	}
-	for _, raw := range invalid {
-		if _, err := domain.NewSlug(raw); !errors.Is(err, domain.ErrInvalidSlug) {
-			t.Errorf("NewSlug(%q) = %v, quer ErrInvalidSlug", raw, err)
+	for _, tt := range tests {
+		if _, err := domain.NewSlug(tt.raw); !errors.Is(err, tt.want) {
+			t.Errorf("NewSlug(%.20q) = %v, quer %v", tt.raw, err, tt.want)
 		}
 	}
 }

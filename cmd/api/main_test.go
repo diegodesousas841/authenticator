@@ -111,9 +111,10 @@ func TestRouterMountsModules(t *testing.T) {
 	}
 }
 
-// As rotas de usuário ficam sob o prefixo das de tenant: cada requisição tem
-// de chegar ao módulo certo. Os corpos são recusados antes do banco.
-func TestModulesServeTenantAndUserRoutesTogether(t *testing.T) {
+// As rotas de usuário e de client ficam sob o prefixo das de tenant: cada
+// requisição tem de chegar ao módulo certo. Os corpos são recusados antes do
+// banco.
+func TestModulesServeTenantUserAndClientRoutesTogether(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := loadConfig(env(map[string]string{"DATABASE_URL": testDatabaseURL}))
@@ -130,6 +131,8 @@ func TestModulesServeTenantAndUserRoutesTogether(t *testing.T) {
 		// Só a rota de usuários recusa slug como campo desconhecido; a de
 		// tenants nem tem POST nesse caminho.
 		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/users", `{"slug":"acme"}`},
+		// Só a rota de clients recusa email; a de usuários o aceitaria.
+		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/clients", `{"email":"ana@acme.com"}`},
 		{"/admin/tenants", "{"},
 	}
 	for _, tt := range tests {

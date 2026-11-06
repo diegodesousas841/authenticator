@@ -19,12 +19,24 @@ type UseCase[I, O any] interface {
 	Execute(ctx context.Context, in I) (O, error)
 }
 
+// Command é um caso de uso sem saída, visto pelo handler que o chama.
+type Command[I any] interface {
+	Execute(ctx context.Context, in I) error
+}
+
 // UseCases são os casos de uso que os handlers chamam.
 type UseCases struct {
 	CreateAPI      UseCase[application.CreateAPIInput, application.APIOutput]
 	GetAPI         UseCase[application.GetAPIInput, application.APIOutput]
 	ListAPIs       UseCase[application.ListAPIsInput, application.ListAPIsOutput]
 	AddPermissions UseCase[application.AddPermissionsInput, application.APIOutput]
+	CreateRole     UseCase[application.CreateRoleInput, application.RoleOutput]
+	GetRole        UseCase[application.GetRoleInput, application.RoleOutput]
+	ListRoles      UseCase[application.ListRolesInput, application.ListRolesOutput]
+	UpdateRole     UseCase[application.UpdateRoleInput, application.RoleOutput]
+	AssignRole     Command[application.AssignRoleInput]
+	UnassignRole   Command[application.UnassignRoleInput]
+	SubjectRoles   UseCase[application.ListSubjectRolesInput, application.ListSubjectRolesOutput]
 }
 
 // Handlers atende as rotas de Routes.

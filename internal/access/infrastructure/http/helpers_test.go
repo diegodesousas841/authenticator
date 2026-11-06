@@ -33,6 +33,20 @@ func unexpected[I, O any](t *testing.T) useCase[I, O] {
 	}
 }
 
+// command é um caso de uso sem saída, feito de uma função.
+type command[I any] func(context.Context, I) error
+
+func (f command[I]) Execute(ctx context.Context, in I) error { return f(ctx, in) }
+
+// unexpectedCommand falha o teste se o handler chamar o caso de uso.
+func unexpectedCommand[I any](t *testing.T) command[I] {
+	return func(context.Context, I) error {
+		t.Helper()
+		t.Error("caso de uso chamado sem ser esperado")
+		return nil
+	}
+}
+
 // serve monta as rotas em Prefix, como o cmd/api faz: é o ponto de montagem que
 // traz o {tenantID}.
 func serve(uc accesshttp.UseCases, method, target, body string) *httptest.ResponseRecorder {

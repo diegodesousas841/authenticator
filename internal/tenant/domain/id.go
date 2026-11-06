@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 )
@@ -11,7 +10,7 @@ import (
 var idPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // ErrInvalidID indica um ID fora da forma canônica de UUID.
-var ErrInvalidID = errors.New("ID de tenant inválido: use um UUID em minúsculas")
+const ErrInvalidID Error = "invalid_tenant_id"
 
 // ID identifica o tenant. Quem gera o valor é a infraestrutura; o domínio só o
 // valida.

@@ -20,6 +20,15 @@ const (
 	// ErrAPIConflict indica uma API que outra requisição alterou entre a
 	// leitura e a gravação.
 	ErrAPIConflict domain.Error = "api_conflict"
+	// ErrRoleNotFound indica um papel que não existe no tenant.
+	ErrRoleNotFound domain.Error = "role_not_found"
+	// ErrRoleNameTaken indica um nome já usado por outro papel do tenant.
+	ErrRoleNameTaken domain.Error = "role_name_taken"
+	// ErrRoleConflict indica um papel que outra requisição alterou entre a
+	// leitura e a gravação.
+	ErrRoleConflict domain.Error = "role_conflict"
+	// ErrUnknownPermission indica uma permissão que a API não declara.
+	ErrUnknownPermission domain.Error = "unknown_permission"
 )
 
 // APICreator grava APIs novas.
@@ -55,6 +64,42 @@ type APIUpdater interface {
 // APIIDGenerator gera IDs novos de API.
 type APIIDGenerator interface {
 	NewAPIID() (domain.APIID, error)
+}
+
+// RoleCreator grava papéis novos.
+type RoleCreator interface {
+	// Create grava role. Devolve ErrRoleNameTaken se o nome já existe no
+	// tenant e ErrTenantNotFound se o tenant não existe.
+	Create(ctx context.Context, role domain.Role) error
+}
+
+// RoleFinder lê um papel pelo ID.
+type RoleFinder interface {
+	// FindByID devolve o papel id do tenant. Devolve ErrRoleNotFound se ele
+	// não existe ou é de outro tenant.
+	FindByID(ctx context.Context, tenantID domain.TenantID, id domain.RoleID) (domain.Role, error)
+}
+
+// RoleLister lista os papéis de um tenant em páginas.
+type RoleLister interface {
+	// List devolve até limit papéis do tenant com ID maior que after, em ordem
+	// crescente de ID. after zero começa do primeiro.
+	List(ctx context.Context, tenantID domain.TenantID, after domain.RoleID, limit int) ([]domain.Role, error)
+}
+
+// RoleUpdater lê um papel e grava as mudanças.
+type RoleUpdater interface {
+	RoleFinder
+	// Update grava o nome, as permissões e o UpdatedAt de role, desde que o
+	// gravado ainda tenha UpdatedAt igual a expectedUpdatedAt. Devolve
+	// ErrRoleNotFound, ErrRoleNameTaken ou, se outra gravação o alterou,
+	// ErrRoleConflict.
+	Update(ctx context.Context, role domain.Role, expectedUpdatedAt time.Time) error
+}
+
+// RoleIDGenerator gera IDs novos de papel.
+type RoleIDGenerator interface {
+	NewRoleID() (domain.RoleID, error)
 }
 
 // Clock diz a hora atual.

@@ -14,7 +14,7 @@ import (
 func TestModuleMountsClientsUnderTenant(t *testing.T) {
 	t.Parallel()
 
-	m := api.Module(app.Deps{Logger: slog.New(slog.DiscardHandler)})
+	m := api.Module(app.Deps{Logger: slog.New(slog.DiscardHandler)}, nil)
 
 	if m.Prefix != "/admin/tenants/{tenantID}/clients" {
 		t.Errorf("Prefix = %q, quer /admin/tenants/{tenantID}/clients", m.Prefix)
@@ -26,7 +26,7 @@ func TestModuleMountsClientsUnderTenant(t *testing.T) {
 func TestModuleServesClientRoutes(t *testing.T) {
 	t.Parallel()
 
-	m := api.Module(app.Deps{Logger: slog.New(slog.DiscardHandler)})
+	m := api.Module(app.Deps{Logger: slog.New(slog.DiscardHandler)}, nil)
 	for _, req := range []struct{ method, target string }{
 		{http.MethodPost, "/"},
 		{http.MethodPut, "/0b6f3c2e-6d0a-4a39-9d43-6a1f0e3c8c01"},

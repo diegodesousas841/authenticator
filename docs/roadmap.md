@@ -51,7 +51,8 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
   - o identificador da API é o `audience`, uma URL https única no tenant;
   - na v1 uma permissão não sai da API, nem uma API ou um papel são apagados, para que nada aponte para algo que sumiu;
   - um papel guarda pares de API e permissão, porque duas APIs podem declarar o mesmo nome;
-  - ao atribuir um papel, `access` confere o usuário ou client chamando a aplicação de `identity` e de `client`.
+  - ao atribuir um papel, `access` confere o usuário ou client chamando a aplicação de `identity` e de `client`;
+  - os scopes de um client também são pares de API e permissão, e o conjunto padrão fica dentro dos permitidos. O `PUT` de um client substitui os scopes: o que fica de fora sai.
 
 ## Pontos em aberto
 

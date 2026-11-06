@@ -23,16 +23,16 @@ func NewGetClient(clients ClientFinder) *GetClient {
 	return &GetClient{clients: clients}
 }
 
-// Execute devolve o client. Devolve domain.ErrInvalidTenantID,
-// domain.ErrInvalidClientID ou ErrClientNotFound, embrulhados.
+// Execute devolve o client. Devolve ErrTenantNotFound ou ErrClientNotFound,
+// embrulhados, também para um ID malformado, que nunca identificou nada.
 func (uc *GetClient) Execute(ctx context.Context, in GetClientInput) (ClientOutput, error) {
 	tenantID, err := domain.ParseTenantID(in.TenantID)
 	if err != nil {
-		return ClientOutput{}, fmt.Errorf("lendo client: %w", err)
+		return ClientOutput{}, fmt.Errorf("lendo client: %w: %w", ErrTenantNotFound, err)
 	}
 	id, err := domain.ParseClientID(in.ID)
 	if err != nil {
-		return ClientOutput{}, fmt.Errorf("lendo client do tenant %s: %w", tenantID, err)
+		return ClientOutput{}, fmt.Errorf("lendo client do tenant %s: %w: %w", tenantID, ErrClientNotFound, err)
 	}
 	client, err := uc.clients.FindByID(ctx, tenantID, id)
 	if err != nil {

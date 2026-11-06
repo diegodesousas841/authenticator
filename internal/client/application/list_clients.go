@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/diegodesousas841/authenticator/internal/client/domain"
@@ -17,7 +16,7 @@ const (
 
 // ErrInvalidPagination indica um cursor que não é ID de client ou um limite
 // negativo.
-var ErrInvalidPagination = errors.New("paginação inválida: o cursor precisa ser um ID de client e o limite não pode ser negativo")
+const ErrInvalidPagination domain.Error = "invalid_pagination"
 
 // ListClientsInput pede uma página de clients do tenant: os de ID maior que
 // After, até Limit. Limit zero usa DefaultClientLimit, e acima de
@@ -45,12 +44,12 @@ func NewListClients(clients ClientLister) *ListClients {
 	return &ListClients{clients: clients}
 }
 
-// Execute devolve a página pedida. Devolve domain.ErrInvalidTenantID ou
+// Execute devolve a página pedida. Devolve ErrTenantNotFound ou
 // ErrInvalidPagination, embrulhados.
 func (uc *ListClients) Execute(ctx context.Context, in ListClientsInput) (ListClientsOutput, error) {
 	tenantID, err := domain.ParseTenantID(in.TenantID)
 	if err != nil {
-		return ListClientsOutput{}, fmt.Errorf("listando clients: %w", err)
+		return ListClientsOutput{}, fmt.Errorf("listando clients: %w: %w", ErrTenantNotFound, err)
 	}
 	after, limit, err := clientPage(in)
 	if err != nil {

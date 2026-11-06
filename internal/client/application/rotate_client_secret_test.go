@@ -77,7 +77,7 @@ func TestRotateClientSecretRejectsInvalidRequest(t *testing.T) {
 		{application.RotateClientSecretInput{TenantID: tenantA, ID: spaID}, domain.ErrPublicClientSecret},
 		{application.RotateClientSecretInput{TenantID: tenantA, ID: portalID, Grace: &tooLong}, domain.ErrInvalidSecretGrace},
 		{application.RotateClientSecretInput{TenantID: tenantB, ID: portalID}, application.ErrClientNotFound},
-		{application.RotateClientSecretInput{TenantID: tenantA, ID: "portal"}, domain.ErrInvalidClientID},
+		{application.RotateClientSecretInput{TenantID: tenantA, ID: "portal"}, application.ErrClientNotFound},
 	}
 	for _, tt := range tests {
 		clients := newFakeClients(newClient(t, tenantA, portalID, "Portal"), newPublicClient(t, tenantA, spaID))

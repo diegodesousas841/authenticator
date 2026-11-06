@@ -5,23 +5,22 @@ package application
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/diegodesousas841/authenticator/internal/client/domain"
 )
 
-var (
+const (
 	// ErrClientNotFound indica um client que não existe no tenant.
-	ErrClientNotFound = errors.New("client não encontrado")
+	ErrClientNotFound domain.Error = "client_not_found"
 	// ErrTenantNotFound indica um tenant que não existe.
-	ErrTenantNotFound = errors.New("tenant não encontrado")
+	ErrTenantNotFound domain.Error = "tenant_not_found"
 	// ErrClientConflict indica um client que outra requisição alterou entre a
 	// leitura e a gravação.
-	ErrClientConflict = errors.New("client alterado por outra requisição")
+	ErrClientConflict domain.Error = "client_conflict"
 	// ErrInvalidClient indica uma autenticação de client recusada, sem dizer
 	// o motivo: client inexistente, do tipo public ou segredo errado.
-	ErrInvalidClient = errors.New("autenticação do client falhou")
+	ErrInvalidClient domain.Error = "invalid_client"
 )
 
 // ClientCreator grava clients novos.

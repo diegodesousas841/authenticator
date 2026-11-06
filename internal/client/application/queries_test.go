@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/diegodesousas841/authenticator/internal/client/application"
-	"github.com/diegodesousas841/authenticator/internal/client/domain"
 )
 
 func TestGetClientReturnsClient(t *testing.T) {
@@ -29,8 +28,8 @@ func TestGetClientFailures(t *testing.T) {
 		{application.GetClientInput{TenantID: tenantA, ID: batchID}, application.ErrClientNotFound},
 		// O client existe, mas é de outro tenant.
 		{application.GetClientInput{TenantID: tenantB, ID: portalID}, application.ErrClientNotFound},
-		{application.GetClientInput{TenantID: tenantA, ID: "portal"}, domain.ErrInvalidClientID},
-		{application.GetClientInput{TenantID: "acme", ID: portalID}, domain.ErrInvalidTenantID},
+		{application.GetClientInput{TenantID: tenantA, ID: "portal"}, application.ErrClientNotFound},
+		{application.GetClientInput{TenantID: "acme", ID: portalID}, application.ErrTenantNotFound},
 	}
 	uc := application.NewGetClient(newFakeClients(newClient(t, tenantA, portalID, "Portal")))
 	for _, tt := range tests {
@@ -97,7 +96,7 @@ func TestListClientsRejectsInvalidInput(t *testing.T) {
 	}{
 		{application.ListClientsInput{TenantID: tenantA, Limit: -1}, application.ErrInvalidPagination},
 		{application.ListClientsInput{TenantID: tenantA, After: "portal"}, application.ErrInvalidPagination},
-		{application.ListClientsInput{TenantID: "acme"}, domain.ErrInvalidTenantID},
+		{application.ListClientsInput{TenantID: "acme"}, application.ErrTenantNotFound},
 	}
 	for _, tt := range tests {
 		if _, err := application.NewListClients(newFakeClients()).Execute(t.Context(), tt.in); !errors.Is(err, tt.want) {

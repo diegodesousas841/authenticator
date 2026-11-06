@@ -14,7 +14,10 @@ import (
 // maxBodyBytes limita o corpo das requisições, que são sempre pequenas.
 const maxBodyBytes = 64 << 10
 
-var errMalformedJSON = errors.New("corpo da requisição precisa ser um objeto JSON válido, só com os campos esperados")
+var (
+	errMalformedJSON       = errors.New("corpo da requisição precisa ser um objeto JSON válido, só com os campos esperados")
+	errMalformedPagination = fmt.Errorf("limit precisa ser inteiro: %w", application.ErrInvalidPagination)
+)
 
 type createClientRequest struct {
 	Name         string   `json:"name"`
@@ -42,6 +45,12 @@ type withSecretResponse struct {
 	Secret string `json:"client_secret,omitempty"`
 }
 
+// listClientsResponse omite next na última página.
+type listClientsResponse struct {
+	Clients []clientResponse `json:"clients"`
+	Next    string           `json:"next,omitempty"`
+}
+
 type errorResponse struct {
 	Error   string `json:"error"`
 	Message string `json:"message"`
@@ -67,6 +76,7 @@ var errorStatuses = []struct {
 	{domain.ErrInvalidGrantTypes, http.StatusBadRequest, "invalid_grant_types"},
 	{domain.ErrInvalidRedirectURI, http.StatusBadRequest, "invalid_redirect_uri"},
 	{domain.ErrInvalidSettings, http.StatusBadRequest, "invalid_client_settings"},
+	{application.ErrInvalidPagination, http.StatusBadRequest, "invalid_pagination"},
 	{application.ErrTenantNotFound, http.StatusNotFound, "tenant_not_found"},
 	{application.ErrClientNotFound, http.StatusNotFound, "client_not_found"},
 	// IDs malformados na URL nunca identificaram um tenant ou um client.

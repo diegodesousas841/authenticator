@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/diegodesousas841/authenticator/internal/client/application"
 )
@@ -17,6 +18,7 @@ type UseCase[I, O any] interface {
 type UseCases struct {
 	Create UseCase[application.CreateClientInput, application.CreateClientOutput]
 	Get    UseCase[application.GetClientInput, application.ClientOutput]
+	List   UseCase[application.ListClientsInput, application.ListClientsOutput]
 }
 
 // Handlers atende as rotas de Routes.
@@ -49,6 +51,31 @@ func (h *Handlers) CreateClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.writeJSON(w, r, http.StatusCreated, withSecretResponse{clientResponse: toClientResponse(out.Client), Secret: out.Secret})
+}
+
+// ListClients atende GET /?after=<id>&limit=: 200 com a página.
+func (h *Handlers) ListClients(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	in := application.ListClientsInput{TenantID: r.PathValue("tenantID"), After: query.Get("after")}
+	if values, ok := query["limit"]; ok {
+		limit, err := strconv.ParseInt(values[0], 10, 32)
+		if err != nil {
+			h.writeError(w, r, errMalformedPagination)
+			return
+		}
+		in.Limit = int(limit)
+	}
+
+	out, err := h.uc.List.Execute(r.Context(), in)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	resp := listClientsResponse{Clients: make([]clientResponse, 0, len(out.Clients)), Next: out.Next}
+	for _, client := range out.Clients {
+		resp.Clients = append(resp.Clients, toClientResponse(client))
+	}
+	h.writeJSON(w, r, http.StatusOK, resp)
 }
 
 // GetClient atende GET /{id}: 200 com o client, sem segredo.

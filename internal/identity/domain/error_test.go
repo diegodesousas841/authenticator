@@ -17,9 +17,14 @@ func TestErrorsExposeTheirCode(t *testing.T) {
 	}{
 		{domain.ErrInvalidUserID, "invalid_user_id"},
 		{domain.ErrInvalidTenantID, "invalid_tenant_id"},
+		{domain.ErrEmailTooLong, "email_too_long"},
 		{domain.ErrInvalidEmail, "invalid_email"},
+		{domain.ErrNameRequired, "name_required"},
+		{domain.ErrNameTooLong, "name_too_long"},
 		{domain.ErrInvalidName, "invalid_name"},
-		{domain.ErrInvalidPassword, "invalid_password"},
+		{domain.ErrPasswordTooShort, "password_too_short"},
+		{domain.ErrPasswordTooLong, "password_too_long"},
+		{domain.ErrPasswordInvalidCharacters, "password_invalid_characters"},
 	}
 	for _, tt := range tests {
 		var coded interface{ Code() string }

@@ -10,9 +10,14 @@ import (
 // MaxNameLength limita o nome de exibição, em caracteres.
 const MaxNameLength = 100
 
-// ErrInvalidName indica um nome vazio, longo demais ou com caracteres de
-// controle.
-const ErrInvalidName Error = "invalid_name"
+const (
+	// ErrNameRequired indica um nome vazio.
+	ErrNameRequired Error = "name_required"
+	// ErrNameTooLong indica um nome com mais de MaxNameLength caracteres.
+	ErrNameTooLong Error = "name_too_long"
+	// ErrInvalidName indica um nome com caracteres de controle ou UTF-8 inválido.
+	ErrInvalidName Error = "invalid_name"
+)
 
 // Name é o nome de exibição do usuário, sem espaços nas pontas. Vira o claim
 // name do OIDC.
@@ -24,7 +29,12 @@ type Name struct {
 func NewName(raw string) (Name, error) {
 	trimmed := strings.TrimSpace(raw)
 	length := utf8.RuneCountInString(trimmed)
-	if !utf8.ValidString(trimmed) || length == 0 || length > MaxNameLength || strings.ContainsFunc(trimmed, unicode.IsControl) {
+	switch {
+	case length == 0:
+		return Name{}, ErrNameRequired
+	case length > MaxNameLength:
+		return Name{}, fmt.Errorf("%w: %q", ErrNameTooLong, raw)
+	case !utf8.ValidString(trimmed) || strings.ContainsFunc(trimmed, unicode.IsControl):
 		return Name{}, fmt.Errorf("%w: %q", ErrInvalidName, raw)
 	}
 	return Name{value: trimmed}, nil

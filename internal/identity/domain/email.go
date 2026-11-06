@@ -14,8 +14,13 @@ const (
 	MaxEmailLength = 254
 )
 
-// ErrInvalidEmail indica um e-mail fora do formato aceito.
-const ErrInvalidEmail Error = "invalid_email"
+const (
+	// ErrEmailTooLong indica um e-mail acima de MaxEmailLength ou com a parte
+	// local acima de MaxEmailLocalLength.
+	ErrEmailTooLong Error = "email_too_long"
+	// ErrInvalidEmail indica um e-mail fora do formato aceito.
+	ErrInvalidEmail Error = "invalid_email"
+)
 
 // Email é o e-mail do usuário, único no tenant e usado no login. Fica em
 // minúsculas: a RFC permite diferenciar maiúsculas na parte local, mas quase
@@ -31,17 +36,26 @@ type Email struct {
 func NewEmail(raw string) (Email, error) {
 	// ToLower troca bytes inválidos por U+FFFD, então o UTF-8 é conferido antes.
 	normalized := strings.ToLower(strings.TrimSpace(raw))
-	if !utf8.ValidString(raw) || !validEmail(normalized) {
+	switch {
+	case !utf8.ValidString(raw):
+		return Email{}, fmt.Errorf("%w: %q", ErrInvalidEmail, raw)
+	case emailTooLong(normalized):
+		return Email{}, fmt.Errorf("%w: %q", ErrEmailTooLong, raw)
+	case !validEmail(normalized):
 		return Email{}, fmt.Errorf("%w: %q", ErrInvalidEmail, raw)
 	}
 	return Email{value: normalized}, nil
 }
 
+func emailTooLong(email string) bool {
+	local, _, _ := strings.Cut(email, "@")
+	return len(email) > MaxEmailLength || len(local) > MaxEmailLocalLength
+}
+
 func validEmail(email string) bool {
 	local, domainPart, found := strings.Cut(email, "@")
 	return found &&
-		len(email) <= MaxEmailLength &&
-		local != "" && len(local) <= MaxEmailLocalLength &&
+		local != "" &&
 		domainPart != "" && !strings.Contains(domainPart, "@") &&
 		!strings.ContainsFunc(email, isSpaceOrControl)
 }

@@ -134,7 +134,7 @@ func TestErrorsMapToStatusAndCode(t *testing.T) {
 	}{
 		{domain.ErrInvalidEmail, http.StatusBadRequest, "invalid_email"},
 		{domain.ErrInvalidName, http.StatusBadRequest, "invalid_name"},
-		{domain.ErrInvalidPassword, http.StatusBadRequest, "invalid_password"},
+		{domain.ErrPasswordTooShort, http.StatusBadRequest, "password_too_short"},
 		{application.ErrInvalidPagination, http.StatusBadRequest, "invalid_pagination"},
 		{application.ErrEmailTaken, http.StatusConflict, "email_taken"},
 		{application.ErrTenantNotFound, http.StatusNotFound, "tenant_not_found"},

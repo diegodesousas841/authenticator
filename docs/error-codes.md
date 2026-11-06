@@ -23,3 +23,16 @@ Toda resposta de erro tem o formato `{"error":"<código>"}`. O código é o cont
 | `slug_taken` | 409 | o slug já é usado por outro tenant |
 | `tenant_not_found` | 404 | o tenant não existe |
 | `tenant_conflict` | 409 | outra requisição alterou o tenant ao mesmo tempo |
+
+## Usuários
+
+| Código | Status | Quando acontece |
+|---|---|---|
+| `email_too_long` | 400 | o e-mail tem mais de 254 caracteres, ou mais de 64 antes do `@` |
+| `invalid_email` | 400 | o e-mail não tem o formato `nome@dominio` |
+| `email_taken` | 409 | o e-mail já é usado por outro usuário do tenant |
+| `password_too_short` | 400 | a senha tem menos de 15 caracteres |
+| `password_too_long` | 400 | a senha tem mais de 128 caracteres |
+| `password_invalid_characters` | 400 | a senha tem caracteres de controle, como quebras de linha |
+| `user_not_found` | 404 | o usuário não existe no tenant |
+| `tenant_not_found` | 404 | o tenant não existe |

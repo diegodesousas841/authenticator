@@ -43,8 +43,8 @@ func TestRegisterUserRejectsInvalidInputBeforeHashing(t *testing.T) {
 	}{
 		{func(in *application.RegisterUserInput) { in.TenantID = "acme" }, application.ErrTenantNotFound},
 		{func(in *application.RegisterUserInput) { in.Email = "ana" }, domain.ErrInvalidEmail},
-		{func(in *application.RegisterUserInput) { in.Name = " " }, domain.ErrInvalidName},
-		{func(in *application.RegisterUserInput) { in.Password = "curta" }, domain.ErrInvalidPassword},
+		{func(in *application.RegisterUserInput) { in.Name = " " }, domain.ErrNameRequired},
+		{func(in *application.RegisterUserInput) { in.Password = "curta" }, domain.ErrPasswordTooShort},
 	}
 	for _, tt := range tests {
 		in := validRegistration()

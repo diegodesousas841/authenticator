@@ -5,7 +5,8 @@ Plano de construção do servidor OAuth 2.1/OIDC multitenant. As decisões estã
 - [0005: multitenancy com RLS](adr/0005-multitenancy-rls.md);
 - [0006: permissões em RBAC](adr/0006-modelo-de-permissoes-rbac.md);
 - [0007: perfil OAuth](adr/0007-perfil-oauth.md);
-- [0008: segredo de client](adr/0008-segredo-de-client.md).
+- [0008: segredo de client](adr/0008-segredo-de-client.md);
+- [0009: códigos de erro](adr/0009-codigos-de-erro.md).
 
 Cada linha da tabela de stacks é uma stack de PRs (veja [Tarefas grandes: stacks](../AGENTS.md#tarefas-grandes-stacks)), feita na ordem e de dentro para fora em cada contexto. Antes de cada stack, o agente detalha as camadas e espera concordância.
 
@@ -45,12 +46,12 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 - **Segredo de client como SHA-256, com rotação em período de graça** (decidido antes da stack 3): veja a [ADR 0008](adr/0008-segredo-de-client.md).
 - **Scopes dos clients na stack 4** (decidido antes da stack 3): os scopes permitidos e o conjunto padrão de cada client apontam para permissões de APIs, e entram junto com elas, quando dá para validar que existem.
 - **Redirect URI de loopback aceita qualquer porta** (anotado antes da stack 3, vale para a stack 7): o RFC 8252 exige isso para apps nativos, uma exceção à comparação exata da ADR 0007.
+- **Erros identificados por códigos** (decidido antes da stack 4): a API retorna só o código de erro, um por regra de negócio, definido onde o erro nasce. Veja a [ADR 0009](adr/0009-codigos-de-erro.md).
 
 ## Pontos em aberto
 
 Decidir antes da stack indicada:
 
-- **Formato dos erros da API** (stack 4): hoje as respostas trazem `error` (código em slug) e `message` (texto em português). Decidido: a API retorna apenas o código de erro, em slug `snake_case` e sem números, como os códigos do OAuth (`invalid_grant`), e o texto em português deixa de ser retornado. A discutir: como a mudança chega a `tenant`, `identity` e `client`.
 - **Bootstrap do tenant de sistema** (stack 10, adiado da stack 1): como nasce o primeiro administrador? Uma sugestão é um comando `cmd/admin` que cria o tenant de sistema e um usuário, uma única vez.
 - **Páginas de login e consentimento** (stack 7): HTML mínimo com `html/template` servido pelo `cmd/api`, ou um frontend separado?
 - **Fluxos de conta** (depois da stack 9): verificação de e-mail, recuperação de senha e MFA exigem envio de e-mail, um contexto novo.

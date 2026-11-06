@@ -37,7 +37,10 @@ type Client struct {
 	Settings Settings
 	// Secrets tem o segredo atual primeiro e, durante o período de graça de
 	// uma rotação, o anterior. Fica vazio num client do tipo public.
-	Secrets   []Secret
+	Secrets []Secret
+	// Scopes são os scopes permitidos e o conjunto padrão, que apontam para
+	// permissões de APIs do tenant.
+	Scopes    ClientScopes
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }

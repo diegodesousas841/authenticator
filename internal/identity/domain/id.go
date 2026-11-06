@@ -4,7 +4,6 @@
 package domain
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 )
@@ -13,11 +12,11 @@ import (
 // um mesmo ID tenha uma única representação em URLs e no banco.
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
-var (
+const (
 	// ErrInvalidUserID indica um ID de usuário fora da forma canônica de UUID.
-	ErrInvalidUserID = errors.New("ID de usuário inválido: use um UUID em minúsculas")
+	ErrInvalidUserID Error = "invalid_user_id"
 	// ErrInvalidTenantID indica um ID de tenant fora da forma canônica de UUID.
-	ErrInvalidTenantID = errors.New("ID de tenant inválido: use um UUID em minúsculas")
+	ErrInvalidTenantID Error = "invalid_tenant_id"
 )
 
 // UserID identifica o usuário dentro do tenant. Quem gera o valor é a

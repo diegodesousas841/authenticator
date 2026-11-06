@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"errors"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -21,7 +20,7 @@ const redacted = "[REDACTED]"
 
 // ErrInvalidPassword indica uma senha fora da política. A mensagem nunca
 // repete a senha.
-var ErrInvalidPassword = errors.New("senha inválida: use de 15 a 128 caracteres, sem quebras de linha")
+const ErrInvalidPassword Error = "invalid_password"
 
 // Password é a senha em texto, como foi digitada: espaços contam e não há
 // regras de composição, como recomenda o NIST. Formatada, aparece como

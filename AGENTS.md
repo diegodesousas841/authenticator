@@ -196,9 +196,11 @@ for _, m := range []httpserver.Module{orderapi.Module(deps), paymentapi.Module(d
 - **Em inglês:** tudo que é código.
   - identificadores (tipos, funções, variáveis, constantes) e nomes de pacote e de arquivo;
   - rotas HTTP, campos de JSON, tabelas e colunas do banco e nomes de migração;
-  - códigos de erro expostos (`"division_by_zero"`) e nomes de teste.
+  - códigos de erro expostos (`"division_by_zero"`), inclusive os erros de negócio, que são o próprio código (veja [ADR 0009](docs/adr/0009-codigos-de-erro.md));
+  - nomes de teste.
 - **Em português:** o que é texto para pessoas.
-  - comentários e mensagens de erro e de log;
+  - comentários e mensagens de log;
+  - mensagens dos demais erros, como invariantes internas e o contexto de um `fmt.Errorf`;
   - documentação (README, ADRs, este arquivo);
   - a descrição de títulos de PR e commits. O tipo do Conventional Commits continua em inglês.
 - A regra vale para o código novo. Traduzir código existente é um PR próprio, de `refactor`.

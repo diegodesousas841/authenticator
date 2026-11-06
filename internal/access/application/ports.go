@@ -29,6 +29,8 @@ const (
 	ErrRoleConflict domain.Error = "role_conflict"
 	// ErrUnknownPermission indica uma permissão que a API não declara.
 	ErrUnknownPermission domain.Error = "unknown_permission"
+	// ErrSubjectNotFound indica um usuário ou client que não existe no tenant.
+	ErrSubjectNotFound domain.Error = "subject_not_found"
 )
 
 // APICreator grava APIs novas.
@@ -100,6 +102,34 @@ type RoleUpdater interface {
 // RoleIDGenerator gera IDs novos de papel.
 type RoleIDGenerator interface {
 	NewRoleID() (domain.RoleID, error)
+}
+
+// APIAudienceFinder lê uma API pelo audience, o aud de um token.
+type APIAudienceFinder interface {
+	// FindByAudience devolve a API do tenant com o audience. Devolve
+	// ErrAPINotFound se ela não existe.
+	FindByAudience(ctx context.Context, tenantID domain.TenantID, audience domain.Audience) (domain.API, error)
+}
+
+// AssignmentWriter grava e apaga atribuições de papéis.
+type AssignmentWriter interface {
+	// Assign grava assignment. Repetir uma atribuição não muda nada. Devolve
+	// ErrRoleNotFound se o papel não existe no tenant.
+	Assign(ctx context.Context, assignment domain.Assignment) error
+	// Unassign apaga a atribuição. Apagar uma que não existe não muda nada.
+	Unassign(ctx context.Context, tenantID domain.TenantID, roleID domain.RoleID, subject domain.Subject) error
+}
+
+// SubjectRoles lê os papéis de um sujeito.
+type SubjectRoles interface {
+	// RolesOf devolve os papéis atribuídos ao sujeito, em ordem de ID.
+	RolesOf(ctx context.Context, tenantID domain.TenantID, subject domain.Subject) ([]domain.Role, error)
+}
+
+// SubjectChecker confere um sujeito no contexto dele.
+type SubjectChecker interface {
+	// Exists diz se o usuário ou client existe no tenant.
+	Exists(ctx context.Context, tenantID domain.TenantID, subject domain.Subject) (bool, error)
 }
 
 // Clock diz a hora atual.

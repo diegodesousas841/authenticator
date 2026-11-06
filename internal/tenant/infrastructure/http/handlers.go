@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 	"github.com/diegodesousas841/authenticator/internal/tenant/application"
 )
 
@@ -26,21 +27,21 @@ type UseCases struct {
 
 // Handlers atende as rotas de Routes.
 type Handlers struct {
-	logger *slog.Logger
-	uc     UseCases
+	respond *httpserver.Responder
+	uc      UseCases
 }
 
 // NewHandlers monta os handlers. logger registra os erros internos, que não
 // vão para o cliente.
 func NewHandlers(logger *slog.Logger, uc UseCases) *Handlers {
-	return &Handlers{logger: logger, uc: uc}
+	return &Handlers{respond: httpserver.NewResponder(logger, "tenants", errorStatuses...), uc: uc}
 }
 
 // CreateTenant atende POST /: 201 com o tenant criado.
 func (h *Handlers) CreateTenant(w http.ResponseWriter, r *http.Request) {
 	var req createTenantRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		h.writeError(w, r, err)
+	if err := httpserver.DecodeJSON(w, r, &req); err != nil {
+		h.respond.Error(w, r, err)
 		return
 	}
 	out, err := h.uc.Create.Execute(r.Context(), application.CreateTenantInput{Slug: req.Slug, Name: req.Name})
@@ -54,7 +55,7 @@ func (h *Handlers) ListTenants(w http.ResponseWriter, r *http.Request) {
 	if values, ok := query["limit"]; ok {
 		limit, err := strconv.ParseInt(values[0], 10, 32)
 		if err != nil {
-			h.writeError(w, r, errMalformedPagination)
+			h.respond.Error(w, r, errMalformedPagination)
 			return
 		}
 		in.Limit = int(limit)
@@ -62,14 +63,14 @@ func (h *Handlers) ListTenants(w http.ResponseWriter, r *http.Request) {
 
 	out, err := h.uc.List.Execute(r.Context(), in)
 	if err != nil {
-		h.writeError(w, r, err)
+		h.respond.Error(w, r, err)
 		return
 	}
 	resp := listTenantsResponse{Tenants: make([]tenantResponse, 0, len(out.Tenants)), Next: out.Next}
 	for _, tenant := range out.Tenants {
 		resp.Tenants = append(resp.Tenants, toTenantResponse(tenant))
 	}
-	h.writeJSON(w, r, http.StatusOK, resp)
+	h.respond.JSON(w, r, http.StatusOK, resp)
 }
 
 // GetTenant atende GET /{id}: 200 com o tenant.
@@ -81,8 +82,8 @@ func (h *Handlers) GetTenant(w http.ResponseWriter, r *http.Request) {
 // RenameTenant atende PATCH /{id} com {"name": ...}: 200 com o tenant.
 func (h *Handlers) RenameTenant(w http.ResponseWriter, r *http.Request) {
 	var req renameTenantRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		h.writeError(w, r, err)
+	if err := httpserver.DecodeJSON(w, r, &req); err != nil {
+		h.respond.Error(w, r, err)
 		return
 	}
 	out, err := h.uc.Rename.Execute(r.Context(), application.RenameTenantInput{ID: r.PathValue("id"), Name: req.Name})
@@ -104,8 +105,8 @@ func (h *Handlers) EnableTenant(w http.ResponseWriter, r *http.Request) {
 // writeTenant responde o tenant com status, ou o erro do caso de uso.
 func (h *Handlers) writeTenant(w http.ResponseWriter, r *http.Request, status int, out application.TenantOutput, err error) {
 	if err != nil {
-		h.writeError(w, r, err)
+		h.respond.Error(w, r, err)
 		return
 	}
-	h.writeJSON(w, r, status, toTenantResponse(out))
+	h.respond.JSON(w, r, status, toTenantResponse(out))
 }

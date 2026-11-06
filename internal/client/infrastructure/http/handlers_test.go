@@ -263,9 +263,8 @@ func TestErrorsMapToStatusAndCode(t *testing.T) {
 		{application.ErrClientNotFound, http.StatusNotFound, "client_not_found"},
 		{application.ErrClientConflict, http.StatusConflict, "client_conflict"},
 		{domain.ErrPublicClientSecret, http.StatusConflict, "public_client"},
-		// IDs malformados na URL nunca identificaram um tenant ou um client.
-		{domain.ErrInvalidTenantID, http.StatusNotFound, "tenant_not_found"},
-		{domain.ErrInvalidClientID, http.StatusNotFound, "client_not_found"},
+		// Sem status declarado, um erro com código responde 400, não 500.
+		{domain.Error("new_rule"), http.StatusBadRequest, "new_rule"},
 		{errors.New("conexão recusada"), http.StatusInternalServerError, "internal_error"},
 	}
 	for _, tt := range tests {

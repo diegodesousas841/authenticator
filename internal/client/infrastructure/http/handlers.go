@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/diegodesousas841/authenticator/internal/client/application"
+	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 )
 
 // UseCase é um caso de uso da aplicação, visto pelo handler que o chama.
@@ -27,14 +28,14 @@ type UseCases struct {
 
 // Handlers atende as rotas de Routes.
 type Handlers struct {
-	logger *slog.Logger
-	uc     UseCases
+	respond *httpserver.Responder
+	uc      UseCases
 }
 
 // NewHandlers monta os handlers. logger registra os erros internos, que não
 // vão para o cliente.
 func NewHandlers(logger *slog.Logger, uc UseCases) *Handlers {
-	return &Handlers{logger: logger, uc: uc}
+	return &Handlers{respond: httpserver.NewResponder(logger, "clients", errorStatuses...), uc: uc}
 }
 
 // CreateClient atende POST / com {"name", "type", "grant_types",
@@ -42,8 +43,8 @@ func NewHandlers(logger *slog.Logger, uc UseCases) *Handlers {
 // client_secret, que não aparece em nenhuma outra resposta.
 func (h *Handlers) CreateClient(w http.ResponseWriter, r *http.Request) {
 	var req createClientRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		h.writeError(w, r, err)
+	if err := httpserver.DecodeJSON(w, r, &req); err != nil {
+		h.respond.Error(w, r, err)
 		return
 	}
 	out, err := h.uc.Create.Execute(r.Context(), application.CreateClientInput{
@@ -51,10 +52,10 @@ func (h *Handlers) CreateClient(w http.ResponseWriter, r *http.Request) {
 		GrantTypes: req.GrantTypes, RedirectURIs: req.RedirectURIs,
 	})
 	if err != nil {
-		h.writeError(w, r, err)
+		h.respond.Error(w, r, err)
 		return
 	}
-	h.writeJSON(w, r, http.StatusCreated, withSecretResponse{clientResponse: toClientResponse(out.Client), Secret: out.Secret})
+	h.respond.JSON(w, r, http.StatusCreated, withSecretResponse{clientResponse: toClientResponse(out.Client), Secret: out.Secret})
 }
 
 // ListClients atende GET /?after=<id>&limit=: 200 com a página.
@@ -64,7 +65,7 @@ func (h *Handlers) ListClients(w http.ResponseWriter, r *http.Request) {
 	if values, ok := query["limit"]; ok {
 		limit, err := strconv.ParseInt(values[0], 10, 32)
 		if err != nil {
-			h.writeError(w, r, errMalformedPagination)
+			h.respond.Error(w, r, errMalformedPagination)
 			return
 		}
 		in.Limit = int(limit)
@@ -72,14 +73,14 @@ func (h *Handlers) ListClients(w http.ResponseWriter, r *http.Request) {
 
 	out, err := h.uc.List.Execute(r.Context(), in)
 	if err != nil {
-		h.writeError(w, r, err)
+		h.respond.Error(w, r, err)
 		return
 	}
 	resp := listClientsResponse{Clients: make([]clientResponse, 0, len(out.Clients)), Next: out.Next}
 	for _, client := range out.Clients {
 		resp.Clients = append(resp.Clients, toClientResponse(client))
 	}
-	h.writeJSON(w, r, http.StatusOK, resp)
+	h.respond.JSON(w, r, http.StatusOK, resp)
 }
 
 // GetClient atende GET /{id}: 200 com o client, sem segredo.
@@ -95,8 +96,8 @@ func (h *Handlers) GetClient(w http.ResponseWriter, r *http.Request) {
 // sai do client. Tipo e grants não mudam.
 func (h *Handlers) UpdateClient(w http.ResponseWriter, r *http.Request) {
 	var req updateClientRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		h.writeError(w, r, err)
+	if err := httpserver.DecodeJSON(w, r, &req); err != nil {
+		h.respond.Error(w, r, err)
 		return
 	}
 	out, err := h.uc.Update.Execute(r.Context(), application.UpdateClientInput{
@@ -111,23 +112,23 @@ func (h *Handlers) UpdateClient(w http.ResponseWriter, r *http.Request) {
 // período de graça padrão.
 func (h *Handlers) RotateClientSecret(w http.ResponseWriter, r *http.Request) {
 	var req rotateSecretRequest
-	if err := decodeJSON(w, r, &req); err != nil && !errors.Is(err, io.EOF) {
-		h.writeError(w, r, err)
+	if err := httpserver.DecodeJSON(w, r, &req); err != nil && !errors.Is(err, io.EOF) {
+		h.respond.Error(w, r, err)
 		return
 	}
 	grace, err := req.grace()
 	if err != nil {
-		h.writeError(w, r, err)
+		h.respond.Error(w, r, err)
 		return
 	}
 	out, err := h.uc.Rotate.Execute(r.Context(), application.RotateClientSecretInput{
 		TenantID: r.PathValue("tenantID"), ID: r.PathValue("id"), Grace: grace,
 	})
 	if err != nil {
-		h.writeError(w, r, err)
+		h.respond.Error(w, r, err)
 		return
 	}
-	h.writeJSON(w, r, http.StatusOK, rotateSecretResponse{
+	h.respond.JSON(w, r, http.StatusOK, rotateSecretResponse{
 		withSecretResponse:      withSecretResponse{clientResponse: toClientResponse(out.Client), Secret: out.Secret},
 		PreviousSecretExpiresAt: out.PreviousSecretExpiresAt,
 	})
@@ -136,8 +137,8 @@ func (h *Handlers) RotateClientSecret(w http.ResponseWriter, r *http.Request) {
 // writeClient responde o client com status, ou o erro do caso de uso.
 func (h *Handlers) writeClient(w http.ResponseWriter, r *http.Request, status int, out application.ClientOutput, err error) {
 	if err != nil {
-		h.writeError(w, r, err)
+		h.respond.Error(w, r, err)
 		return
 	}
-	h.writeJSON(w, r, status, toClientResponse(out))
+	h.respond.JSON(w, r, status, toClientResponse(out))
 }

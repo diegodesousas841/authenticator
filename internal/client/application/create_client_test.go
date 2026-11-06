@@ -73,7 +73,7 @@ func TestCreateClientRejectsInvalidInput(t *testing.T) {
 		change func(*application.CreateClientInput)
 		want   error
 	}{
-		{func(in *application.CreateClientInput) { in.TenantID = "acme" }, domain.ErrInvalidTenantID},
+		{func(in *application.CreateClientInput) { in.TenantID = "acme" }, application.ErrTenantNotFound},
 		{func(in *application.CreateClientInput) { in.Name = " " }, domain.ErrInvalidName},
 		{func(in *application.CreateClientInput) { in.Type = "private" }, domain.ErrInvalidClientType},
 		{func(in *application.CreateClientInput) { in.GrantTypes = []string{"password"} }, domain.ErrInvalidGrantTypes},

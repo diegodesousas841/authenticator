@@ -91,7 +91,7 @@ func TestAuthenticateClientRejectsMalformedTenant(t *testing.T) {
 
 	_, err := authenticate(newFakeClients(), later).Execute(t.Context(),
 		application.AuthenticateClientInput{TenantID: "acme", ClientID: portalID, Secret: issued(1)})
-	if !errors.Is(err, domain.ErrInvalidTenantID) {
-		t.Errorf("Execute = %v, quer ErrInvalidTenantID", err)
+	if !errors.Is(err, application.ErrTenantNotFound) {
+		t.Errorf("Execute = %v, quer ErrTenantNotFound", err)
 	}
 }

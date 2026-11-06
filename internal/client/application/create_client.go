@@ -38,7 +38,7 @@ func NewCreateClient(clients ClientCreator, ids IDGenerator, secrets SecretGener
 }
 
 // Execute valida a entrada, gera o segredo de um client do tipo confidential e
-// grava o client. Devolve domain.ErrInvalidTenantID, domain.ErrInvalidName,
+// grava o client. Devolve domain.ErrInvalidName,
 // domain.ErrInvalidClientType, domain.ErrInvalidGrantTypes,
 // domain.ErrInvalidRedirectURI, domain.ErrInvalidSettings ou
 // ErrTenantNotFound, embrulhados.
@@ -87,7 +87,7 @@ func newSecret(secrets SecretGenerator, hasher SecretHasher) (domain.ClientSecre
 func parseNewClient(in CreateClientInput) (domain.TenantID, domain.Name, domain.Settings, error) {
 	tenantID, err := domain.ParseTenantID(in.TenantID)
 	if err != nil {
-		return domain.TenantID{}, domain.Name{}, domain.Settings{}, err
+		return domain.TenantID{}, domain.Name{}, domain.Settings{}, fmt.Errorf("%w: %w", ErrTenantNotFound, err)
 	}
 	name, err := domain.NewName(in.Name)
 	if err != nil {

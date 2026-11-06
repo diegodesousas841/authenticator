@@ -29,9 +29,9 @@ func NewUpdateClient(clients ClientUpdater, clock Clock) *UpdateClient {
 }
 
 // Execute grava o nome e as URIs novas; sem mudança, não grava nada. Devolve
-// domain.ErrInvalidTenantID, domain.ErrInvalidClientID, domain.ErrInvalidName,
-// domain.ErrInvalidRedirectURI, domain.ErrInvalidSettings, ErrClientNotFound
-// ou ErrClientConflict, embrulhados.
+// domain.ErrInvalidName, domain.ErrInvalidRedirectURI,
+// domain.ErrInvalidSettings, ErrTenantNotFound, ErrClientNotFound ou
+// ErrClientConflict, embrulhados.
 func (uc *UpdateClient) Execute(ctx context.Context, in UpdateClientInput) (ClientOutput, error) {
 	name, err := domain.NewName(in.Name)
 	if err != nil {
@@ -58,11 +58,11 @@ func changeClient(
 ) (domain.Client, error) {
 	tenantID, err := domain.ParseTenantID(rawTenant)
 	if err != nil {
-		return domain.Client{}, err
+		return domain.Client{}, fmt.Errorf("%w: %w", ErrTenantNotFound, err)
 	}
 	id, err := domain.ParseClientID(rawID)
 	if err != nil {
-		return domain.Client{}, err
+		return domain.Client{}, fmt.Errorf("%w: %w", ErrClientNotFound, err)
 	}
 	client, err := clients.FindByID(ctx, tenantID, id)
 	if err != nil {

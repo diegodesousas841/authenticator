@@ -64,8 +64,8 @@ func TestUpdateClientRejectsInvalidInput(t *testing.T) {
 		{func(in *application.UpdateClientInput) { in.RedirectURIs = nil }, domain.ErrInvalidSettings},
 		{func(in *application.UpdateClientInput) { in.ID = batchID }, application.ErrClientNotFound},
 		{func(in *application.UpdateClientInput) { in.TenantID = tenantB }, application.ErrClientNotFound},
-		{func(in *application.UpdateClientInput) { in.ID = "portal" }, domain.ErrInvalidClientID},
-		{func(in *application.UpdateClientInput) { in.TenantID = "acme" }, domain.ErrInvalidTenantID},
+		{func(in *application.UpdateClientInput) { in.ID = "portal" }, application.ErrClientNotFound},
+		{func(in *application.UpdateClientInput) { in.TenantID = "acme" }, application.ErrTenantNotFound},
 	}
 	for _, tt := range tests {
 		in := portalUpdate()

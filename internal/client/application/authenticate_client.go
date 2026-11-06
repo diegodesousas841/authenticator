@@ -32,11 +32,11 @@ func NewAuthenticateClient(clients ClientFinder, verifier SecretVerifier, clock 
 // Execute devolve o client autenticado. Client inexistente, de outro tenant,
 // do tipo public, client_id malformado e segredo errado ou vencido devolvem o
 // mesmo ErrInvalidClient, embrulhado, que vira o invalid_client do RFC 6749.
-// Um tenant malformado devolve domain.ErrInvalidTenantID.
+// Um tenant malformado devolve ErrTenantNotFound.
 func (uc *AuthenticateClient) Execute(ctx context.Context, in AuthenticateClientInput) (ClientOutput, error) {
 	tenantID, err := domain.ParseTenantID(in.TenantID)
 	if err != nil {
-		return ClientOutput{}, fmt.Errorf("autenticando client: %w", err)
+		return ClientOutput{}, fmt.Errorf("autenticando client: %w: %w", ErrTenantNotFound, err)
 	}
 	// Os erros de validação não são embrulhados: repetiriam o que o client
 	// mandou.

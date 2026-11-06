@@ -41,9 +41,8 @@ func NewRotateClientSecret(clients ClientUpdater, secrets SecretGenerator, hashe
 }
 
 // Execute gera o segredo novo e grava a rotação. Devolve
-// domain.ErrInvalidTenantID, domain.ErrInvalidClientID,
 // domain.ErrPublicClientSecret, domain.ErrInvalidSecretGrace,
-// ErrClientNotFound ou ErrClientConflict, embrulhados.
+// ErrTenantNotFound, ErrClientNotFound ou ErrClientConflict, embrulhados.
 func (uc *RotateClientSecret) Execute(ctx context.Context, in RotateClientSecretInput) (RotateClientSecretOutput, error) {
 	grace := domain.DefaultSecretGrace
 	if in.Grace != nil {

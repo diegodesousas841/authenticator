@@ -19,6 +19,7 @@ func TestErrorsExposeTheirCode(t *testing.T) {
 		{application.ErrAPINotFound, "api_not_found"},
 		{application.ErrAudienceTaken, "audience_taken"},
 		{application.ErrAPIConflict, "api_conflict"},
+		{application.ErrInvalidPagination, "invalid_pagination"},
 	}
 	for _, tt := range tests {
 		var coded interface{ Code() string }

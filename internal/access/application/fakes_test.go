@@ -46,8 +46,9 @@ func (f *fakeAPIIDs) NewAPIID() (domain.APIID, error) {
 
 // fakeAPIs guarda APIs em memória, com os erros que o banco devolveria.
 type fakeAPIs struct {
-	byID   map[string]domain.API
-	writes int
+	byID      map[string]domain.API
+	writes    int
+	updateErr error
 }
 
 func newFakeAPIs(apis ...domain.API) *fakeAPIs {

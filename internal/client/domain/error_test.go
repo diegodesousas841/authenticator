@@ -33,6 +33,10 @@ func TestErrorsExposeTheirCode(t *testing.T) {
 		{domain.ErrRefreshTokenRequiresAuthorizationCode, "refresh_token_requires_authorization_code"},
 		{domain.ErrInvalidSecretGrace, "invalid_secret_grace"},
 		{domain.ErrPublicClientSecret, "public_client"},
+		{domain.ErrInvalidScope, "invalid_scope"},
+		{domain.ErrDuplicateScope, "duplicate_scope"},
+		{domain.ErrTooManyScopes, "too_many_scopes"},
+		{domain.ErrDefaultScopeNotAllowed, "default_scope_not_allowed"},
 	}
 	for _, tt := range tests {
 		var coded interface{ Code() string }

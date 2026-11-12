@@ -25,7 +25,7 @@ func TestCreateConfidentialClientReturnsSecretOnce(t *testing.T) {
 	t.Parallel()
 
 	clients, secrets := newFakeClients(), &fakeSecrets{}
-	uc := application.NewCreateClient(clients, &fakeIDs{ids: []string{portalID}}, secrets, &fakeHasher{}, fakeClock{fixedTime})
+	uc := application.NewCreateClient(clients, &fakeIDs{ids: []string{portalID}}, secrets, &fakeHasher{}, fakeScopes{}, fakeClock{fixedTime})
 
 	out, err := uc.Execute(t.Context(), portalInput())
 	if err != nil {
@@ -54,7 +54,7 @@ func TestCreatePublicClientHasNoSecret(t *testing.T) {
 	in := portalInput()
 	in.Type, in.GrantTypes = "public", []string{"authorization_code", "refresh_token"}
 	clients, secrets := newFakeClients(), &fakeSecrets{}
-	uc := application.NewCreateClient(clients, &fakeIDs{ids: []string{spaID}}, secrets, &fakeHasher{}, fakeClock{fixedTime})
+	uc := application.NewCreateClient(clients, &fakeIDs{ids: []string{spaID}}, secrets, &fakeHasher{}, fakeScopes{}, fakeClock{fixedTime})
 
 	out, err := uc.Execute(t.Context(), in)
 	if err != nil {
@@ -84,7 +84,7 @@ func TestCreateClientRejectsInvalidInput(t *testing.T) {
 		in := portalInput()
 		tt.change(&in)
 		clients, secrets := newFakeClients(), &fakeSecrets{}
-		uc := application.NewCreateClient(clients, &fakeIDs{ids: []string{portalID}}, secrets, &fakeHasher{}, fakeClock{fixedTime})
+		uc := application.NewCreateClient(clients, &fakeIDs{ids: []string{portalID}}, secrets, &fakeHasher{}, fakeScopes{}, fakeClock{fixedTime})
 
 		if _, err := uc.Execute(t.Context(), in); !errors.Is(err, tt.want) {
 			t.Errorf("Execute = %v, quer %v", err, tt.want)
@@ -100,7 +100,7 @@ func TestCreateClientRejectsUnknownTenant(t *testing.T) {
 
 	in := portalInput()
 	in.TenantID = unknownTenant
-	uc := application.NewCreateClient(newFakeClients(), &fakeIDs{ids: []string{portalID}}, &fakeSecrets{}, &fakeHasher{}, fakeClock{fixedTime})
+	uc := application.NewCreateClient(newFakeClients(), &fakeIDs{ids: []string{portalID}}, &fakeSecrets{}, &fakeHasher{}, fakeScopes{}, fakeClock{fixedTime})
 
 	if _, err := uc.Execute(t.Context(), in); !errors.Is(err, application.ErrTenantNotFound) {
 		t.Errorf("Execute = %v, quer ErrTenantNotFound", err)
@@ -121,7 +121,7 @@ func TestCreateClientFailsWhenDependencyFails(t *testing.T) {
 	}
 	for name, tt := range tests {
 		clients := newFakeClients()
-		uc := application.NewCreateClient(clients, tt.ids, tt.secrets, tt.hasher, fakeClock{fixedTime})
+		uc := application.NewCreateClient(clients, tt.ids, tt.secrets, tt.hasher, fakeScopes{}, fakeClock{fixedTime})
 
 		if _, err := uc.Execute(t.Context(), portalInput()); !errors.Is(err, errBoom) {
 			t.Errorf("falha no %s: Execute = %v, quer o erro da dependência", name, err)

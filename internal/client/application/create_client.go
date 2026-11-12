@@ -14,6 +14,10 @@ type CreateClientInput struct {
 	Type         string
 	GrantTypes   []string
 	RedirectURIs []string
+	// AllowedScopes são os scopes que o client pode pedir, e DefaultScopes, os
+	// que ele recebe quando não pede nenhum.
+	AllowedScopes []ScopeInput
+	DefaultScopes []ScopeInput
 }
 
 // CreateClientOutput é o client criado e, num client do tipo confidential, o
@@ -29,21 +33,31 @@ type CreateClient struct {
 	ids     IDGenerator
 	secrets SecretGenerator
 	hasher  SecretHasher
+	scopes  ScopeChecker
 	clock   Clock
 }
 
 // NewCreateClient monta o caso de uso.
-func NewCreateClient(clients ClientCreator, ids IDGenerator, secrets SecretGenerator, hasher SecretHasher, clock Clock) *CreateClient {
-	return &CreateClient{clients: clients, ids: ids, secrets: secrets, hasher: hasher, clock: clock}
+func NewCreateClient(
+	clients ClientCreator, ids IDGenerator, secrets SecretGenerator, hasher SecretHasher, scopes ScopeChecker, clock Clock,
+) *CreateClient {
+	return &CreateClient{clients: clients, ids: ids, secrets: secrets, hasher: hasher, scopes: scopes, clock: clock}
 }
 
 // Execute valida a entrada, gera o segredo de um client do tipo confidential e
-// grava o client. Devolve os erros de validação do domínio ou
+// grava o client. Devolve os erros de validação do domínio, ErrUnknownScope ou
 // ErrTenantNotFound, embrulhados.
 func (uc *CreateClient) Execute(ctx context.Context, in CreateClientInput) (CreateClientOutput, error) {
 	tenantID, name, settings, err := parseNewClient(in)
 	if err != nil {
 		return CreateClientOutput{}, fmt.Errorf("criando client: %w", err)
+	}
+	scopes, err := parseClientScopes(in.AllowedScopes, in.DefaultScopes)
+	if err != nil {
+		return CreateClientOutput{}, fmt.Errorf("criando client: %w", err)
+	}
+	if err := uc.scopes.Check(ctx, tenantID, scopes.Allowed); err != nil {
+		return CreateClientOutput{}, fmt.Errorf("criando client no tenant %s: %w", tenantID, err)
 	}
 	id, err := uc.ids.NewID()
 	if err != nil {
@@ -62,6 +76,7 @@ func (uc *CreateClient) Execute(ctx context.Context, in CreateClientInput) (Crea
 	if err != nil {
 		return CreateClientOutput{}, fmt.Errorf("criando client %s: %w", id, err)
 	}
+	client.Scopes = scopes
 	if err := uc.clients.Create(ctx, client); err != nil {
 		return CreateClientOutput{}, fmt.Errorf("criando client %s no tenant %s: %w", id, tenantID, err)
 	}

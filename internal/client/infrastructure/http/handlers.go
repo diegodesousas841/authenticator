@@ -39,8 +39,9 @@ func NewHandlers(logger *slog.Logger, uc UseCases) *Handlers {
 }
 
 // CreateClient atende POST / com {"name", "type", "grant_types",
-// "redirect_uris"}: 201 com o client e, se ele é do tipo confidential, o
-// client_secret, que não aparece em nenhuma outra resposta.
+// "redirect_uris", "allowed_scopes", "default_scopes"}: 201 com o client e, se
+// ele é do tipo confidential, o client_secret, que não aparece em nenhuma outra
+// resposta.
 func (h *Handlers) CreateClient(w http.ResponseWriter, r *http.Request) {
 	var req createClientRequest
 	if err := httpserver.DecodeJSON(w, r, &req); err != nil {
@@ -50,6 +51,7 @@ func (h *Handlers) CreateClient(w http.ResponseWriter, r *http.Request) {
 	out, err := h.uc.Create.Execute(r.Context(), application.CreateClientInput{
 		TenantID: r.PathValue("tenantID"), Name: req.Name, Type: req.Type,
 		GrantTypes: req.GrantTypes, RedirectURIs: req.RedirectURIs,
+		AllowedScopes: toScopeInputs(req.AllowedScopes), DefaultScopes: toScopeInputs(req.DefaultScopes),
 	})
 	if err != nil {
 		h.respond.Error(w, r, err)
@@ -91,9 +93,10 @@ func (h *Handlers) GetClient(w http.ResponseWriter, r *http.Request) {
 	h.writeClient(w, r, http.StatusOK, out, err)
 }
 
-// UpdateClient atende PUT /{id} com {"name", "redirect_uris"}: 200 com o
-// client. O corpo é o estado editável inteiro, então uma URI que fica de fora
-// sai do client. Tipo e grants não mudam.
+// UpdateClient atende PUT /{id} com {"name", "redirect_uris", "allowed_scopes",
+// "default_scopes"}: 200 com o client. O corpo é o estado editável inteiro,
+// então uma URI ou um scope que fica de fora sai do client. Tipo e grants não
+// mudam.
 func (h *Handlers) UpdateClient(w http.ResponseWriter, r *http.Request) {
 	var req updateClientRequest
 	if err := httpserver.DecodeJSON(w, r, &req); err != nil {
@@ -102,6 +105,7 @@ func (h *Handlers) UpdateClient(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.uc.Update.Execute(r.Context(), application.UpdateClientInput{
 		TenantID: r.PathValue("tenantID"), ID: r.PathValue("id"), Name: req.Name, RedirectURIs: req.RedirectURIs,
+		AllowedScopes: toScopeInputs(req.AllowedScopes), DefaultScopes: toScopeInputs(req.DefaultScopes),
 	})
 	h.writeClient(w, r, http.StatusOK, out, err)
 }

@@ -44,6 +44,7 @@ var (
 // portalFields são os campos JSON do portal, sem as chaves de fora.
 const portalFields = `"id":"` + portalID + `","tenant_id":"` + tenantID + `","name":"Portal","type":"confidential",` +
 	`"grant_types":["authorization_code","refresh_token"],"redirect_uris":["https://portal.acme.com/callback"],` +
+	`"allowed_scopes":[],"default_scopes":[],` +
 	`"created_at":"2026-11-02T12:00:00Z","updated_at":"2026-11-02T12:00:00Z"`
 
 const portalJSON = `{` + portalFields + `}`
@@ -257,6 +258,9 @@ func TestErrorsMapToStatusAndCode(t *testing.T) {
 		{domain.ErrUnknownGrantType, http.StatusBadRequest, "unknown_grant_type"},
 		{domain.ErrInvalidRedirectURI, http.StatusBadRequest, "invalid_redirect_uri"},
 		{domain.ErrRedirectURIRequired, http.StatusBadRequest, "redirect_uri_required"},
+		{domain.ErrInvalidScope, http.StatusBadRequest, "invalid_scope"},
+		{domain.ErrDefaultScopeNotAllowed, http.StatusBadRequest, "default_scope_not_allowed"},
+		{application.ErrUnknownScope, http.StatusBadRequest, "unknown_scope"},
 		{application.ErrInvalidPagination, http.StatusBadRequest, "invalid_pagination"},
 		{domain.ErrInvalidSecretGrace, http.StatusBadRequest, "invalid_secret_grace"},
 		{application.ErrTenantNotFound, http.StatusNotFound, "tenant_not_found"},

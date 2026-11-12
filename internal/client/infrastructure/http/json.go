@@ -12,16 +12,26 @@ import (
 
 var errMalformedPagination = fmt.Errorf("limit precisa ser inteiro: %w", application.ErrInvalidPagination)
 
+// scopeJSON é uma permissão de uma API.
+type scopeJSON struct {
+	APIID      string `json:"api_id"`
+	Permission string `json:"permission"`
+}
+
 type createClientRequest struct {
-	Name         string   `json:"name"`
-	Type         string   `json:"type"`
-	GrantTypes   []string `json:"grant_types"`
-	RedirectURIs []string `json:"redirect_uris"`
+	Name          string      `json:"name"`
+	Type          string      `json:"type"`
+	GrantTypes    []string    `json:"grant_types"`
+	RedirectURIs  []string    `json:"redirect_uris"`
+	AllowedScopes []scopeJSON `json:"allowed_scopes"`
+	DefaultScopes []scopeJSON `json:"default_scopes"`
 }
 
 type updateClientRequest struct {
-	Name         string   `json:"name"`
-	RedirectURIs []string `json:"redirect_uris"`
+	Name          string      `json:"name"`
+	RedirectURIs  []string    `json:"redirect_uris"`
+	AllowedScopes []scopeJSON `json:"allowed_scopes"`
+	DefaultScopes []scopeJSON `json:"default_scopes"`
 }
 
 type rotateSecretRequest struct {
@@ -48,14 +58,16 @@ func (req rotateSecretRequest) grace() (*time.Duration, error) {
 
 // clientResponse não tem segredos nem hashes. O id é o client_id do OAuth.
 type clientResponse struct {
-	ID           string    `json:"id"`
-	TenantID     string    `json:"tenant_id"`
-	Name         string    `json:"name"`
-	Type         string    `json:"type"`
-	GrantTypes   []string  `json:"grant_types"`
-	RedirectURIs []string  `json:"redirect_uris"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID            string      `json:"id"`
+	TenantID      string      `json:"tenant_id"`
+	Name          string      `json:"name"`
+	Type          string      `json:"type"`
+	GrantTypes    []string    `json:"grant_types"`
+	RedirectURIs  []string    `json:"redirect_uris"`
+	AllowedScopes []scopeJSON `json:"allowed_scopes"`
+	DefaultScopes []scopeJSON `json:"default_scopes"`
+	CreatedAt     time.Time   `json:"created_at"`
+	UpdatedAt     time.Time   `json:"updated_at"`
 }
 
 // withSecretResponse é o client com o segredo em texto, que só sai na
@@ -81,8 +93,27 @@ type listClientsResponse struct {
 func toClientResponse(c application.ClientOutput) clientResponse {
 	return clientResponse{
 		ID: c.ID, TenantID: c.TenantID, Name: c.Name, Type: c.Type,
-		GrantTypes: c.GrantTypes, RedirectURIs: c.RedirectURIs, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		GrantTypes: c.GrantTypes, RedirectURIs: c.RedirectURIs,
+		AllowedScopes: toScopesJSON(c.AllowedScopes), DefaultScopes: toScopesJSON(c.DefaultScopes),
+		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
+}
+
+// toScopesJSON devolve sempre uma lista: um client sem scopes responde [].
+func toScopesJSON(scopes []application.ScopeOutput) []scopeJSON {
+	out := make([]scopeJSON, 0, len(scopes))
+	for _, scope := range scopes {
+		out = append(out, scopeJSON{APIID: scope.APIID, Permission: scope.Permission})
+	}
+	return out
+}
+
+func toScopeInputs(scopes []scopeJSON) []application.ScopeInput {
+	var in []application.ScopeInput
+	for _, scope := range scopes {
+		in = append(in, application.ScopeInput{APIID: scope.APIID, Permission: scope.Permission})
+	}
+	return in
 }
 
 // errorStatuses lista os erros com status diferente de 400, o padrão.

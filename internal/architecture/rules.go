@@ -81,6 +81,11 @@ var restrictedThirdParty = map[string][]location{
 	"golang.org/x/crypto/argon2": {
 		{layer: layerInfrastructure, tech: "argon2"},
 	},
+	// Veja docs/adr/0007-perfil-oauth.md: o resto do código vê JWK e JWS só
+	// pelas portas KeyGenerator e, a partir da emissão de tokens, Signer.
+	"github.com/go-jose/go-jose": {
+		{layer: layerInfrastructure, tech: "jose"},
+	},
 }
 
 // locate classifica um pacote pelo caminho relativo à raiz do módulo, com "/"

@@ -24,6 +24,7 @@ func TestErrorsExposeTheirCode(t *testing.T) {
 		{application.ErrRoleNameTaken, "role_name_taken"},
 		{application.ErrRoleConflict, "role_conflict"},
 		{application.ErrUnknownPermission, "unknown_permission"},
+		{application.ErrSubjectNotFound, "subject_not_found"},
 	}
 	for _, tt := range tests {
 		var coded interface{ Code() string }

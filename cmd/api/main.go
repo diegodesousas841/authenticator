@@ -123,7 +123,7 @@ func modules(deps app.Deps, cfg config) ([]httpserver.Module, error) {
 	return []httpserver.Module{
 		tenantapi.Module(deps),
 		users,
-		clientapi.Module(deps),
+		clientapi.Module(deps, accessapi.PermissionChecker(deps)),
 		accessapi.Module(deps, accessapi.Subjects{Users: identityapi.UserFinder(deps), Clients: clientapi.ClientFinder(deps)}),
 	}, nil
 }

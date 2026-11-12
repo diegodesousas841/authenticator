@@ -52,6 +52,11 @@ Toda resposta de erro tem o formato `{"error":"<código>"}`. O código é o cont
 | `redirect_uri_required` | 400 | `authorization_code` veio sem redirect URI |
 | `redirect_uri_not_allowed` | 400 | redirect URIs vieram sem `authorization_code` |
 | `refresh_token_requires_authorization_code` | 400 | `refresh_token` veio sem `authorization_code` |
+| `invalid_scope` | 400 | um scope tem `api_id` ou `permission` malformados |
+| `duplicate_scope` | 400 | um scope está repetido na lista |
+| `too_many_scopes` | 400 | a lista tem mais de 200 scopes |
+| `default_scope_not_allowed` | 400 | um scope padrão não está entre os permitidos |
+| `unknown_scope` | 400 | um scope aponta para uma API ou permissão que não existe no tenant |
 | `invalid_secret_grace` | 400 | o período de graça está fora de 0 a 7 dias |
 | `public_client` | 409 | um client do tipo `public` não tem segredo para rotacionar |
 | `client_not_found` | 404 | o client não existe no tenant |

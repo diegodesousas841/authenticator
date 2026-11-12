@@ -45,3 +45,9 @@ func Module(d app.Deps, s Subjects) httpserver.Module {
 	})
 	return httpserver.Module{Prefix: accesshttp.Prefix, Handler: accesshttp.Routes(handlers)}
 }
+
+// PermissionChecker devolve o caso de uso que confere permissões, para o
+// cmd/api entregar ao contexto client.
+func PermissionChecker(d app.Deps) *application.CheckPermissions {
+	return application.NewCheckPermissions(accesspg.NewAPIs(d.DB))
+}

@@ -4,10 +4,8 @@
 package api
 
 import (
-	"context"
-
 	"github.com/diegodesousas841/authenticator/internal/client/application"
-	"github.com/diegodesousas841/authenticator/internal/client/domain"
+	"github.com/diegodesousas841/authenticator/internal/client/infrastructure/access"
 	clienthttp "github.com/diegodesousas841/authenticator/internal/client/infrastructure/http"
 	"github.com/diegodesousas841/authenticator/internal/client/infrastructure/idgen"
 	clientpg "github.com/diegodesousas841/authenticator/internal/client/infrastructure/postgres"
@@ -18,16 +16,18 @@ import (
 )
 
 // Module devolve as rotas de administração de clients, prontas para o cmd/api
-// montar. A autenticação de clients não entra aqui: quem a usa é o /token, que
-// ainda não existe.
-func Module(d app.Deps) httpserver.Module {
+// montar. permissions confere os scopes no contexto access, e o cmd/api o obtém
+// do bootstrap dele. A autenticação de clients não entra aqui: quem a usa é o
+// /token, que ainda não existe.
+func Module(d app.Deps, permissions access.PermissionChecker) httpserver.Module {
 	clients := clientpg.NewClients(d.DB)
+	scopes := access.NewChecker(permissions)
 	now := clock.System{}
 	handlers := clienthttp.NewHandlers(d.Logger, clienthttp.UseCases{
-		Create: application.NewCreateClient(clients, idgen.IDs{}, secret.Generator{}, secret.Hasher{}, noScopes{}, now),
+		Create: application.NewCreateClient(clients, idgen.IDs{}, secret.Generator{}, secret.Hasher{}, scopes, now),
 		Get:    application.NewGetClient(clients),
 		List:   application.NewListClients(clients),
-		Update: application.NewUpdateClient(clients, noScopes{}, now),
+		Update: application.NewUpdateClient(clients, scopes, now),
 		Rotate: application.NewRotateClientSecret(clients, secret.Generator{}, secret.Hasher{}, now),
 	})
 	return httpserver.Module{Prefix: clienthttp.Prefix, Handler: clienthttp.Routes(handlers)}
@@ -37,15 +37,4 @@ func Module(d app.Deps) httpserver.Module {
 // a outros contextos.
 func ClientFinder(d app.Deps) *application.GetClient {
 	return application.NewGetClient(clientpg.NewClients(d.DB))
-}
-
-// noScopes recusa todo scope, até o contexto access ser ligado aqui.
-type noScopes struct{}
-
-// Check devolve application.ErrUnknownScope se vier algum scope.
-func (noScopes) Check(_ context.Context, _ domain.TenantID, scopes domain.Scopes) error {
-	if len(scopes) > 0 {
-		return application.ErrUnknownScope
-	}
-	return nil
 }

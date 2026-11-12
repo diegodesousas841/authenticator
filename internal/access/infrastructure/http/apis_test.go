@@ -35,6 +35,13 @@ func unexpectedUseCases(t *testing.T) accesshttp.UseCases {
 		GetAPI:         unexpected[application.GetAPIInput, application.APIOutput](t),
 		ListAPIs:       unexpected[application.ListAPIsInput, application.ListAPIsOutput](t),
 		AddPermissions: unexpected[application.AddPermissionsInput, application.APIOutput](t),
+		CreateRole:     unexpected[application.CreateRoleInput, application.RoleOutput](t),
+		GetRole:        unexpected[application.GetRoleInput, application.RoleOutput](t),
+		ListRoles:      unexpected[application.ListRolesInput, application.ListRolesOutput](t),
+		UpdateRole:     unexpected[application.UpdateRoleInput, application.RoleOutput](t),
+		AssignRole:     unexpectedCommand[application.AssignRoleInput](t),
+		UnassignRole:   unexpectedCommand[application.UnassignRoleInput](t),
+		SubjectRoles:   unexpected[application.ListSubjectRolesInput, application.ListSubjectRolesOutput](t),
 	}
 }
 
@@ -147,6 +154,11 @@ func TestErrorsMapToStatusAndCode(t *testing.T) {
 		{application.ErrAPINotFound, http.StatusNotFound, "api_not_found"},
 		{application.ErrAudienceTaken, http.StatusConflict, "audience_taken"},
 		{application.ErrAPIConflict, http.StatusConflict, "api_conflict"},
+		{application.ErrRoleNotFound, http.StatusNotFound, "role_not_found"},
+		{application.ErrRoleNameTaken, http.StatusConflict, "role_name_taken"},
+		{application.ErrRoleConflict, http.StatusConflict, "role_conflict"},
+		{application.ErrSubjectNotFound, http.StatusNotFound, "subject_not_found"},
+		{application.ErrUnknownPermission, http.StatusBadRequest, "unknown_permission"},
 		{domain.ErrPermissionTaken, http.StatusConflict, "permission_taken"},
 		{errors.New("conexão recusada"), http.StatusInternalServerError, "internal_error"},
 	}

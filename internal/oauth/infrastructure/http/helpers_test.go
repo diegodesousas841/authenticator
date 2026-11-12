@@ -3,6 +3,7 @@ package http_test
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -40,6 +41,16 @@ func serveAdmin(uc oauthhttp.UseCases, method, target string) *httptest.Response
 	router.Mount(oauthhttp.AdminPrefix, oauthhttp.AdminRoutes(oauthhttp.NewHandlers(slog.New(slog.DiscardHandler), uc)))
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(method, target, nil))
+	return rec
+}
+
+// serveIssuer monta as rotas públicas em IssuerPrefix, como o cmd/api faz: é o
+// ponto de montagem que traz o {slug}.
+func serveIssuer(uc oauthhttp.UseCases, target string) *httptest.ResponseRecorder {
+	router := chi.NewRouter()
+	router.Mount(oauthhttp.IssuerPrefix, oauthhttp.IssuerRoutes(oauthhttp.NewHandlers(slog.New(slog.DiscardHandler), uc)))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
 	return rec
 }
 

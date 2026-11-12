@@ -1,0 +1,106 @@
+package http_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"testing"
+
+	"github.com/diegodesousas841/authenticator/internal/oauth/application"
+	oauthhttp "github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/http"
+)
+
+const (
+	issuer     = "https://auth.acme.com/t/acme"
+	jwksPath   = "/t/acme/jwks.json"
+	configPath = "/t/acme/.well-known/openid-configuration"
+)
+
+func TestJWKSRespondsThePublishedKeys(t *testing.T) {
+	t.Parallel()
+
+	uc := unexpectedUseCases(t)
+	var got application.PublishedKeysInput
+	uc.PublishedKeys = useCase[application.PublishedKeysInput, application.PublishedKeysOutput](
+		func(_ context.Context, in application.PublishedKeysInput) (application.PublishedKeysOutput, error) {
+			got = in
+			return application.PublishedKeysOutput{Keys: [][]byte{[]byte(`{"kid":"um"}`), []byte(`{"kid": "dois"}`)}}, nil
+		})
+
+	rec := serveIssuer(uc, jwksPath)
+
+	assertResponse(t, rec, http.StatusOK, `{"keys":[{"kid":"um"},{"kid":"dois"}]}`)
+	if got.Slug != "acme" {
+		t.Errorf("Slug = %q, quer acme", got.Slug)
+	}
+	if want := fmt.Sprintf("public, max-age=%d", int(oauthhttp.JWKSMaxAge.Seconds())); rec.Header().Get("Cache-Control") != want {
+		t.Errorf("Cache-Control = %q, quer %q", rec.Header().Get("Cache-Control"), want)
+	}
+}
+
+func TestJWKSOfATenantWithoutKeysIsAnEmptySet(t *testing.T) {
+	t.Parallel()
+
+	uc := unexpectedUseCases(t)
+	uc.PublishedKeys = useCase[application.PublishedKeysInput, application.PublishedKeysOutput](
+		func(context.Context, application.PublishedKeysInput) (application.PublishedKeysOutput, error) {
+			return application.PublishedKeysOutput{}, nil
+		})
+
+	assertResponse(t, serveIssuer(uc, jwksPath), http.StatusOK, `{"keys":[]}`)
+}
+
+func TestDiscoveryAnnouncesTheIssuerAndTheJWKS(t *testing.T) {
+	t.Parallel()
+
+	uc := unexpectedUseCases(t)
+	var got application.ResolveIssuerInput
+	uc.ResolveIssuer = useCase[application.ResolveIssuerInput, application.ResolveIssuerOutput](
+		func(_ context.Context, in application.ResolveIssuerInput) (application.ResolveIssuerOutput, error) {
+			got = in
+			return application.ResolveIssuerOutput{Issuer: issuer}, nil
+		})
+
+	rec := serveIssuer(uc, configPath)
+
+	assertResponse(t, rec, http.StatusOK, `{"issuer":"`+issuer+`","jwks_uri":"`+issuer+`/jwks.json"}`)
+	if got.Slug != "acme" {
+		t.Errorf("Slug = %q, quer acme", got.Slug)
+	}
+	if rec.Header().Get("Cache-Control") == "" {
+		t.Error("o discovery não diz por quanto tempo pode ficar em cache")
+	}
+}
+
+func TestIssuerRoutesMapErrorsToStatuses(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{application.ErrTenantNotFound, http.StatusNotFound, "tenant_not_found"},
+		{errors.New("banco fora do ar"), http.StatusInternalServerError, "internal_error"},
+	}
+	for _, tt := range tests {
+		uc := unexpectedUseCases(t)
+		uc.PublishedKeys = useCase[application.PublishedKeysInput, application.PublishedKeysOutput](
+			func(context.Context, application.PublishedKeysInput) (application.PublishedKeysOutput, error) {
+				return application.PublishedKeysOutput{}, fmt.Errorf("contexto: %w", tt.err)
+			})
+		uc.ResolveIssuer = useCase[application.ResolveIssuerInput, application.ResolveIssuerOutput](
+			func(context.Context, application.ResolveIssuerInput) (application.ResolveIssuerOutput, error) {
+				return application.ResolveIssuerOutput{}, fmt.Errorf("contexto: %w", tt.err)
+			})
+
+		for _, path := range []string{jwksPath, configPath} {
+			rec := serveIssuer(uc, path)
+			assertResponse(t, rec, tt.status, `{"error":"`+tt.code+`"}`)
+			if rec.Header().Get("Cache-Control") != "" {
+				t.Errorf("%s: um erro saiu com Cache-Control %q", path, rec.Header().Get("Cache-Control"))
+			}
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	accessapi "github.com/diegodesousas841/authenticator/internal/access/bootstrap/api"
 	clientapi "github.com/diegodesousas841/authenticator/internal/client/bootstrap/api"
 	identityapi "github.com/diegodesousas841/authenticator/internal/identity/bootstrap/api"
 	"github.com/diegodesousas841/authenticator/internal/platform/app"
@@ -123,6 +124,7 @@ func modules(deps app.Deps, cfg config) ([]httpserver.Module, error) {
 		tenantapi.Module(deps),
 		users,
 		clientapi.Module(deps),
+		accessapi.Module(deps, accessapi.Subjects{Users: identityapi.UserFinder(deps), Clients: clientapi.ClientFinder(deps)}),
 	}, nil
 }
 

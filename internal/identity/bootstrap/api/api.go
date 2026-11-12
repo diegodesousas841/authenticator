@@ -87,3 +87,9 @@ func Module(d app.Deps, cfg Config) (httpserver.Module, error) {
 	})
 	return httpserver.Module{Prefix: identityhttp.Prefix, Handler: identityhttp.Routes(handlers)}, nil
 }
+
+// UserFinder devolve o caso de uso que lê um usuário, para o cmd/api entregar a
+// outros contextos.
+func UserFinder(d app.Deps) *application.GetUser {
+	return application.NewGetUser(userpg.NewUsers(d.DB))
+}

@@ -57,3 +57,28 @@ Toda resposta de erro tem o formato `{"error":"<código>"}`. O código é o cont
 | `client_not_found` | 404 | o client não existe no tenant |
 | `client_conflict` | 409 | outra requisição alterou o client ao mesmo tempo |
 | `tenant_not_found` | 404 | o tenant não existe |
+
+## Permissões
+
+| Código | Status | Quando acontece |
+|---|---|---|
+| `invalid_audience` | 400 | o audience não é uma URL https, ou tem credenciais, query ou fragmento |
+| `audience_too_long` | 400 | o audience tem mais de 255 caracteres |
+| `audience_taken` | 409 | o audience já é usado por outra API do tenant |
+| `invalid_permission` | 400 | a permissão não tem o formato `resource:action` |
+| `permission_too_long` | 400 | a permissão tem mais de 100 caracteres |
+| `duplicate_permission` | 400 | uma permissão está repetida na lista |
+| `too_many_permissions` | 400 | a API passaria de 200 permissões |
+| `permission_taken` | 409 | a API já declara a permissão |
+| `api_not_found` | 404 | a API não existe no tenant |
+| `api_conflict` | 409 | outra requisição alterou a API ao mesmo tempo |
+| `invalid_api_id` | 400 | o `api_id` de uma permissão não é um UUID |
+| `unknown_permission` | 400 | a API não declara a permissão |
+| `duplicate_role_permission` | 400 | uma permissão está repetida no papel |
+| `too_many_role_permissions` | 400 | o papel tem mais de 500 permissões |
+| `role_not_found` | 404 | o papel não existe no tenant |
+| `role_name_taken` | 409 | o nome já é usado por outro papel do tenant |
+| `role_conflict` | 409 | outra requisição alterou o papel ao mesmo tempo |
+| `invalid_subject_type` | 400 | o tipo do sujeito não é `user` nem `client` |
+| `subject_not_found` | 404 | o usuário ou client não existe no tenant |
+| `tenant_not_found` | 404 | o tenant não existe |

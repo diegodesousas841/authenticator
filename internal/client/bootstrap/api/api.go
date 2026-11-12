@@ -29,3 +29,9 @@ func Module(d app.Deps) httpserver.Module {
 	})
 	return httpserver.Module{Prefix: clienthttp.Prefix, Handler: clienthttp.Routes(handlers)}
 }
+
+// ClientFinder devolve o caso de uso que lê um client, para o cmd/api entregar
+// a outros contextos.
+func ClientFinder(d app.Deps) *application.GetClient {
+	return application.NewGetClient(clientpg.NewClients(d.DB))
+}

@@ -134,6 +134,8 @@ func TestModulesServeTenantUserAndClientRoutesTogether(t *testing.T) {
 		// Só a rota de clients recusa email; a de usuários o aceitaria.
 		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/clients", `{"email":"ana@acme.com"}`},
 		{"/admin/tenants", "{"},
+		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/access/apis", "{"},
+		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/access/roles", "{"},
 	}
 	for _, tt := range tests {
 		rec := httptest.NewRecorder()

@@ -59,6 +59,20 @@ type KeySealer interface {
 	Seal(tenantID domain.TenantID, id domain.KeyID, private PrivateKey) (domain.SealedPrivateKey, error)
 }
 
+// Tenant é o tenant que o slug da URL identifica.
+type Tenant struct {
+	ID   domain.TenantID
+	Slug string
+}
+
+// TenantResolver traduz o slug do issuer (/t/<slug>) no tenant, para os
+// endpoints públicos.
+type TenantResolver interface {
+	// Resolve devolve o tenant ativo do slug. Devolve ErrTenantNotFound se ele
+	// não existe ou está desativado: um tenant desativado não é issuer.
+	Resolve(ctx context.Context, slug string) (Tenant, error)
+}
+
 // Clock diz a hora atual.
 type Clock interface {
 	Now() time.Time

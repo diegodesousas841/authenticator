@@ -1,4 +1,4 @@
-FROM golang:1.27.3-trixie
+FROM golang:1.27.4-trixie
 
 ARG USERNAME=dev
 ARG USER_UID=1000

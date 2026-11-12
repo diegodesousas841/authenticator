@@ -164,6 +164,57 @@ func (f pingFunc) Ping(ctx context.Context) error { return f(ctx) }
 
 func failingPing(context.Context) error { return errors.New("conexão recusada") }
 
+// testKeyEncryptionKey é uma chave mestra de teste, 32 bytes em base64.
+const testKeyEncryptionKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+
+// env devolve values, com a base do issuer e a chave mestra de oauth quando
+// values não as traz: são obrigatórias, mas só os testes de oauth as variam.
 func env(values map[string]string) func(string) string {
-	return func(key string) string { return values[key] }
+	defaults := map[string]string{"ISSUER_BASE_URL": "https://auth.acme.com", "KEY_ENCRYPTION_KEY": testKeyEncryptionKey}
+	return func(key string) string {
+		if value, ok := values[key]; ok {
+			return value
+		}
+		return defaults[key]
+	}
+}
+
+func TestLoadConfigRequiresOAuthConfig(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"ISSUER_BASE_URL", "KEY_ENCRYPTION_KEY"} {
+		_, err := loadConfig(env(map[string]string{"DATABASE_URL": testDatabaseURL, name: ""}))
+		if err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("loadConfig sem %s = %v, quer erro citando a variável", name, err)
+		}
+	}
+}
+
+// As rotas de oauth recusam o tenant antes do banco: o ID malformado na
+// administração, e o slug inválido no issuer, que o contexto tenant recusa.
+func TestModulesServeOAuthRoutes(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := loadConfig(env(map[string]string{"DATABASE_URL": testDatabaseURL}))
+	if err != nil {
+		t.Fatalf("loadConfig: %v", err)
+	}
+	mods, err := modules(app.Deps{Logger: slog.New(slog.DiscardHandler)}, cfg)
+	if err != nil {
+		t.Fatalf("modules: %v", err)
+	}
+	router := newRouter(pingFunc(failingPing), mods...)
+
+	for _, req := range []*http.Request{
+		httptest.NewRequest(http.MethodPost, "/admin/tenants/acme/keys", http.NoBody),
+		httptest.NewRequest(http.MethodGet, "/admin/tenants/acme/keys", http.NoBody),
+		httptest.NewRequest(http.MethodGet, "/t/A/jwks.json", http.NoBody),
+		httptest.NewRequest(http.MethodGet, "/t/A/.well-known/openid-configuration", http.NoBody),
+	} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "tenant_not_found") {
+			t.Errorf("%s %s = %d %s, quer 404 tenant_not_found", req.Method, req.URL, rec.Code, rec.Body)
+		}
+	}
 }

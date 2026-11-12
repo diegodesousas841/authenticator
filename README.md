@@ -59,6 +59,15 @@ Dentro do container, duas URLs apontam para o banco, cada uma com um papel (veja
 | `DATABASE_URL` | `authenticator_app`, sem `SUPERUSER` nem `BYPASSRLS`: o Row-Level Security vale | `cmd/api` e os testes que conectam como a aplicação (`postgrestest.AppURL`) |
 | `MIGRATE_DATABASE_URL` | `app`, dono das tabelas | `cmd/migrate` e a criação dos bancos de teste (`postgrestest.URL`) |
 
+O `cmd/api` também exige duas variáveis do contexto oauth (veja a [ADR 0007](docs/adr/0007-perfil-oauth.md)). O `compose.yaml` traz valores que só servem para desenvolvimento:
+
+| Variável | O que é |
+|---|---|
+| `ISSUER_BASE_URL` | URL pública do authenticator. O issuer de cada tenant é `<base>/t/<slug>`. Precisa ser https, ou http no loopback |
+| `KEY_ENCRYPTION_KEY` | chave mestra que cifra as chaves de assinatura, 32 bytes em base64. Perdê-la invalida todas as chaves |
+
+Os prazos da rotação de chaves, `SIGNING_KEY_ACTIVATION_DELAY` e `SIGNING_KEY_RETENTION`, são opcionais. O [roadmap](docs/roadmap.md#decisões-tomadas) explica os dois.
+
 O papel `authenticator_app` nasce do `.devcontainer/postgres/app-role.sql`, que o Postgres só roda quando o volume é criado. Num volume anterior a ele, rode `make clean` uma vez. Fora do compose, a infraestrutura cria o papel antes da primeira migração.
 
 As regras de trabalho (branches, tamanho de PR, stacks, arquitetura, ferramentas e travas) estão no [`AGENTS.md`](AGENTS.md). Ele é a fonte da verdade para pessoas e agentes.

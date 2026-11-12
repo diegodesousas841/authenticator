@@ -15,6 +15,7 @@ import (
 	accessapi "github.com/diegodesousas841/authenticator/internal/access/bootstrap/api"
 	clientapi "github.com/diegodesousas841/authenticator/internal/client/bootstrap/api"
 	identityapi "github.com/diegodesousas841/authenticator/internal/identity/bootstrap/api"
+	oauthapi "github.com/diegodesousas841/authenticator/internal/oauth/bootstrap/api"
 	"github.com/diegodesousas841/authenticator/internal/platform/app"
 	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
@@ -31,6 +32,7 @@ type config struct {
 	ShutdownTimeout time.Duration
 	DatabaseURL     string
 	Identity        identityapi.Config
+	OAuth           oauthapi.Config
 }
 
 func main() {
@@ -110,6 +112,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 		return config{}, err
 	}
 	cfg.Identity = identity
+	if cfg.OAuth, err = oauthapi.LoadConfig(getenv); err != nil {
+		return config{}, err
+	}
 	return cfg, nil
 }
 
@@ -120,12 +125,13 @@ func modules(deps app.Deps, cfg config) ([]httpserver.Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []httpserver.Module{
+	mods := []httpserver.Module{
 		tenantapi.Module(deps),
 		users,
 		clientapi.Module(deps, accessapi.PermissionChecker(deps)),
 		accessapi.Module(deps, accessapi.Subjects{Users: identityapi.UserFinder(deps), Clients: clientapi.ClientFinder(deps)}),
-	}, nil
+	}
+	return append(mods, oauthapi.Modules(deps, cfg.OAuth, tenantapi.SlugResolver(deps))...), nil
 }
 
 // newRouter monta as rotas do entrypoint. Cada contexto entra como um módulo,

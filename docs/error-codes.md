@@ -87,3 +87,11 @@ Toda resposta de erro tem o formato `{"error":"<código>"}`. O código é o cont
 | `invalid_subject_type` | 400 | o tipo do sujeito não é `user` nem `client` |
 | `subject_not_found` | 404 | o usuário ou client não existe no tenant |
 | `tenant_not_found` | 404 | o tenant não existe |
+
+## Chaves de assinatura
+
+| Código | Status | Quando acontece |
+|---|---|---|
+| `key_rotation_pending` | 409 | a chave da rotação anterior ainda não assina; espere a ativação dela |
+| `key_rotation_conflict` | 409 | outra rotação do mesmo tenant terminou ao mesmo tempo |
+| `tenant_not_found` | 404 | o tenant não existe |

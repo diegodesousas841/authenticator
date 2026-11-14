@@ -50,13 +50,18 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 - **Rotação de chaves calculada pelos instantes** (decidido na stack 5): a tabela `signing_keys` só recebe inserções. A situação de cada chave (pendente, ativa, substituída, expirada) decorre do `activates_at` dela e do da chave seguinte, então nada precisa de worker. Uma chave nova espera `SIGNING_KEY_ACTIVATION_DELAY` (padrão 24h, sempre acima do cache de 5 minutos do JWKS) antes de assinar, e a substituída fica publicada por `SIGNING_KEY_RETENTION` (padrão 1h, nunca menos que a vida de um token). Duas rotações concorrentes viram uma só pela unicidade de `(tenant_id, replaces)`.
 - **Primeira chave criada pela administração** (decidido na stack 5): um tenant só ganha chave com `POST /admin/tenants/{id}/keys`, e a primeira já assina. Até lá, o JWKS dele fica vazio, e a emissão de tokens da stack 6 precisa responder com um código de erro.
 - **Issuer vindo da configuração** (decidido na stack 5): a base do issuer é `ISSUER_BASE_URL`, nunca o cabeçalho `Host` da requisição, que assim não decide o `iss`.
-- **Porta `Signer` na stack 6** (decidido na stack 5): a porta nasce com o `/token`, o primeiro caso de uso que assina. A stack 5 já deixa o `aesgcm.Sealer.Open` pronto para ela.
+- **Porta `Signer` na stack 6** (decidido na stack 5): a porta nasce com o `/token`, o primeiro caso de uso que assina. A stack 5 já deixa o `aesgcm.Sealer.Open` pronto para ela, e a stack 6 o usa como a porta `KeyOpener`.
 - **Modelo de access** (decidido na stack 4, detalha a ADR 0006):
   - o identificador da API é o `audience`, uma URL https única no tenant;
   - na v1 uma permissão não sai da API, nem uma API ou um papel são apagados, para que nada aponte para algo que sumiu;
   - um papel guarda pares de API e permissão, porque duas APIs podem declarar o mesmo nome;
   - ao atribuir um papel, `access` confere o usuário ou client chamando a aplicação de `identity` e de `client`;
   - os scopes de um client também são pares de API e permissão, e o conjunto padrão fica dentro dos permitidos. O `PUT` de um client substitui os scopes: o que fica de fora sai.
+
+- **Audience pelo `resource`** (decidido na stack 6): o client diz a API do token pelo parâmetro `resource` do RFC 8707, obrigatório e com um só valor, porque o nome de uma permissão se repete entre APIs. Sem ele, ou com uma URI que não é API do tenant, o `/token` responde `invalid_target`.
+- **Token sem permissão é recusado** (decidido na stack 6): se os papéis do client não dão nada do que foi pedido, ou do padrão quando o `scope` falta, o `/token` responde `invalid_scope`, como o RFC 6749 permite. Quando sobra alguma, o token sai só com ela, e o `scope` da resposta mostra o que ficou.
+- **Scope pedido que não é permissão fica de fora** (decidido na stack 6): um token como `openid` não é permissão de nenhuma API, e o `access` o ignora em vez de recusar, para que a stack 9 trate os scopes do OIDC à parte.
+- **Tenant sem chave responde 503** (decidido na stack 6): `signing_key_not_found`, porque o client não tem como corrigir; quem resolve é a administração do tenant.
 
 ## Pontos em aberto
 

@@ -131,7 +131,11 @@ func modules(deps app.Deps, cfg config) ([]httpserver.Module, error) {
 		clientapi.Module(deps, accessapi.PermissionChecker(deps)),
 		accessapi.Module(deps, accessapi.Subjects{Users: identityapi.UserFinder(deps), Clients: clientapi.ClientFinder(deps)}),
 	}
-	return append(mods, oauthapi.Modules(deps, cfg.OAuth, tenantapi.SlugResolver(deps))...), nil
+	return append(mods, oauthapi.Modules(deps, cfg.OAuth, oauthapi.Contexts{
+		Tenants:     tenantapi.SlugResolver(deps),
+		Clients:     clientapi.ClientAuthenticator(deps),
+		Permissions: accessapi.PermissionResolver(deps),
+	})...), nil
 }
 
 // newRouter monta as rotas do entrypoint. Cada contexto entra como um módulo,

@@ -1,7 +1,7 @@
 // Package api compõe o contexto de oauth para o cmd/api: chaves de assinatura
-// no Postgres, geradas com o go-jose e cifradas com a chave mestra, casos de
-// uso, rotas de administração e rotas públicas do issuer (veja ADR 0004 e ADR
-// 0007).
+// no Postgres, geradas com o go-jose e cifradas com a chave mestra, emissão de
+// tokens com os contextos client e access, casos de uso, rotas de
+// administração e rotas públicas do issuer (veja ADR 0004 e ADR 0007).
 package api
 
 import (
@@ -12,7 +12,9 @@ import (
 
 	"github.com/diegodesousas841/authenticator/internal/oauth/application"
 	"github.com/diegodesousas841/authenticator/internal/oauth/domain"
+	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/access"
 	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/aesgcm"
+	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/client"
 	oauthhttp "github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/http"
 	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/idgen"
 	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/jose"
@@ -100,18 +102,40 @@ func loadSealer(encoded string) (aesgcm.Sealer, error) {
 	return sealer, nil
 }
 
+// Contexts são os casos de uso de outros contextos de que oauth precisa. O
+// cmd/api os obtém do bootstrap de cada contexto.
+type Contexts struct {
+	// Tenants traduz o slug do issuer no tenant.
+	Tenants tenant.SlugResolver
+	// Clients autentica os clients no /token.
+	Clients client.Authentication
+	// Permissions calcula as permissões efetivas de cada token.
+	Permissions access.PermissionResolution
+}
+
 // Modules devolve as rotas de administração das chaves e as rotas públicas do
-// issuer, prontas para o cmd/api montar. tenants traduz o slug do issuer no
-// contexto tenant, e o cmd/api o obtém do bootstrap dele.
-func Modules(d app.Deps, cfg Config, tenants tenant.SlugResolver) []httpserver.Module {
+// issuer, prontas para o cmd/api montar.
+func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 	keys := oauthpg.NewSigningKeys(d.DB)
-	resolver := tenant.NewResolver(tenants)
+	resolver := tenant.NewResolver(c.Tenants)
 	now := clock.System{}
+	ids := idgen.IDs{}
 	handlers := oauthhttp.NewHandlers(d.Logger, oauthhttp.UseCases{
-		RotateKey:     application.NewRotateKey(keys, idgen.IDs{}, jose.NewGenerator(), cfg.Sealer, now, cfg.policy),
+		RotateKey:     application.NewRotateKey(keys, ids, jose.NewGenerator(), cfg.Sealer, now, cfg.policy),
 		ListKeys:      application.NewListKeys(keys, now, cfg.policy),
 		PublishedKeys: application.NewPublishedKeys(resolver, keys, now, cfg.policy),
 		ResolveIssuer: application.NewResolveIssuer(resolver, cfg.IssuerBase),
+		IssueClientCredentialsToken: application.NewIssueClientCredentialsToken(application.ClientCredentialsDeps{
+			Tenants:     resolver,
+			Clients:     client.NewAuthenticator(c.Clients),
+			Permissions: access.NewResolver(c.Permissions),
+			Keys:        keys,
+			IDs:         ids,
+			Opener:      cfg.Sealer,
+			Signer:      jose.NewSigner(),
+			Clock:       now,
+			IssuerBase:  cfg.IssuerBase,
+		}),
 	})
 	return []httpserver.Module{
 		{Prefix: oauthhttp.AdminPrefix, Handler: oauthhttp.AdminRoutes(handlers)},

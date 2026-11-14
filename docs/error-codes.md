@@ -103,3 +103,18 @@ Rotas públicas de cada tenant, abaixo de `/t/<slug>`, como `/jwks.json` e `/.we
 | Código | Status | Quando acontece |
 |---|---|---|
 | `tenant_not_found` | 404 | o slug não é de um tenant ativo |
+
+## Token
+
+`POST /t/<slug>/token`, abaixo do issuer. Os códigos são os do RFC 6749 e do RFC 8707, que as bibliotecas cliente de OAuth já reconhecem. Nenhuma resposta fica em cache (`Cache-Control: no-store`).
+
+| Código | Status | Quando acontece |
+|---|---|---|
+| `invalid_request` | 400 | o corpo não é `application/x-www-form-urlencoded`, falta o `grant_type`, um parâmetro além do `resource` se repete, ou o client usou o Basic e mandou o segredo, ou outro `client_id`, no corpo |
+| `unsupported_grant_type` | 400 | o `grant_type` não é `client_credentials` |
+| `invalid_client` | 401 | faltam as credenciais, o client não existe, é do tipo `public` ou o segredo está errado ou vencido. Com o Basic, a resposta traz `WWW-Authenticate` |
+| `unauthorized_client` | 400 | o client não tem o grant `client_credentials` |
+| `invalid_target` | 400 | o `resource` falta, se repete, não é uma URI absoluta sem fragmento ou não é o audience de uma API do tenant |
+| `invalid_scope` | 400 | o `scope` foge da sintaxe do RFC 6749, ou o token não teria nenhuma permissão: os papéis do client não dão nada do que foi pedido, ou do padrão quando o `scope` falta |
+| `tenant_not_found` | 404 | o slug não é de um tenant ativo |
+| `signing_key_not_found` | 503 | o tenant ainda não tem chave que assine; crie a primeira com `POST /admin/tenants/{id}/keys` |

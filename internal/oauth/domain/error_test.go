@@ -17,6 +17,7 @@ func TestErrorsExposeTheirCode(t *testing.T) {
 	}{
 		{domain.ErrInvalidTenantID, "invalid_tenant_id"},
 		{domain.ErrInvalidKeyID, "invalid_key_id"},
+		{domain.ErrKeyRotationPending, "key_rotation_pending"},
 	}
 	for _, tt := range tests {
 		var coded interface{ Code() string }

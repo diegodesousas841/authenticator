@@ -1,5 +1,5 @@
-// Package jose gera as chaves de assinatura de oauth com o go-jose (veja ADR
-// 0007), o único lugar do módulo que conhece JWK e JWS.
+// Package jose gera as chaves de assinatura de oauth e assina os tokens com o
+// go-jose (veja ADR 0007), o único lugar do módulo que conhece JWK e JWS.
 package jose
 
 import (

@@ -27,3 +27,9 @@ func Module(d app.Deps) httpserver.Module {
 	})
 	return httpserver.Module{Prefix: tenanthttp.Prefix, Handler: tenanthttp.Routes(handlers)}
 }
+
+// SlugResolver devolve o caso de uso que traduz o slug do issuer no tenant
+// ativo, para o cmd/api entregar ao contexto oauth.
+func SlugResolver(d app.Deps) *application.ResolveTenant {
+	return application.NewResolveTenant(tenantpg.NewTenants(d.DB))
+}

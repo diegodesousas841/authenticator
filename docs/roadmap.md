@@ -31,8 +31,8 @@ O `oauth` não importa os outros contextos. Ele declara portas (`ClientAuthentic
 | 2 | `feat/identity-*` | domínio → aplicação (porta `PasswordHasher`) → infra (`argon2`) → integração | cadastro de usuário e verificação de senha; migração `users` com RLS |
 | 3 | `feat/client-*` | domínio → aplicação → integração | cadastro e edição de clients e rotação de segredo com período de graça (ADR 0008) |
 | 4 | `feat/access-*` | domínio → aplicação → integração | APIs, permissões, papéis, atribuições e cálculo das permissões efetivas; scopes permitidos e padrão de cada client |
-| 5 | `feat/oauth-keys-*` | domínio → aplicação (portas `Signer`, `KeySource`) → infra (`jose`) → integração | chave por tenant, cifrada; rotação; `/jwks.json` e discovery |
-| 6 | `feat/oauth-client-credentials-*` | domínio → aplicação → integração | `/token` com `client_credentials`; o primeiro token emitido de ponta a ponta |
+| 5 | `feat/oauth-keys-*` | domínio → aplicação (portas `KeySource`, `KeyGenerator`, `KeySealer`) → infra (`jose`, `aesgcm`, `postgres`, `http`) → integração | chave por tenant, cifrada; rotação; `/jwks.json` e discovery |
+| 6 | `feat/oauth-client-credentials-*` | domínio → aplicação (porta `Signer`) → integração | `/token` com `client_credentials`; o primeiro token emitido de ponta a ponta |
 | 7 | `feat/oauth-authorization-code-*` | domínio → aplicação → integração | `/authorize`, login, sessão, consentimento, código + PKCE |
 | 8 | `feat/oauth-refresh-*` | domínio → aplicação → integração | refresh com rotação e detecção de reuso, `/revoke`, `/introspect` |
 | 9 | `feat/oidc-*` | domínio → aplicação → integração | `id_token`, `/userinfo`, scopes `openid`/`profile`/`email` |
@@ -47,6 +47,10 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 - **Scopes dos clients na stack 4** (decidido antes da stack 3): os scopes permitidos e o conjunto padrão de cada client apontam para permissões de APIs, e entram junto com elas, quando dá para validar que existem.
 - **Redirect URI de loopback aceita qualquer porta** (anotado antes da stack 3, vale para a stack 7): o RFC 8252 exige isso para apps nativos, uma exceção à comparação exata da ADR 0007.
 - **Erros identificados por códigos** (decidido antes da stack 4): a API retorna só o código de erro, um por regra de negócio, definido onde o erro nasce. Veja a [ADR 0009](adr/0009-codigos-de-erro.md).
+- **Rotação de chaves calculada pelos instantes** (decidido na stack 5): a tabela `signing_keys` só recebe inserções. A situação de cada chave (pendente, ativa, substituída, expirada) decorre do `activates_at` dela e do da chave seguinte, então nada precisa de worker. Uma chave nova espera `SIGNING_KEY_ACTIVATION_DELAY` (padrão 24h, sempre acima do cache de 5 minutos do JWKS) antes de assinar, e a substituída fica publicada por `SIGNING_KEY_RETENTION` (padrão 1h, nunca menos que a vida de um token). Duas rotações concorrentes viram uma só pela unicidade de `(tenant_id, replaces)`.
+- **Primeira chave criada pela administração** (decidido na stack 5): um tenant só ganha chave com `POST /admin/tenants/{id}/keys`, e a primeira já assina. Até lá, o JWKS dele fica vazio, e a emissão de tokens da stack 6 precisa responder com um código de erro.
+- **Issuer vindo da configuração** (decidido na stack 5): a base do issuer é `ISSUER_BASE_URL`, nunca o cabeçalho `Host` da requisição, que assim não decide o `iss`.
+- **Porta `Signer` na stack 6** (decidido na stack 5): a porta nasce com o `/token`, o primeiro caso de uso que assina. A stack 5 já deixa o `aesgcm.Sealer.Open` pronto para ela.
 - **Modelo de access** (decidido na stack 4, detalha a ADR 0006):
   - o identificador da API é o `audience`, uma URL https única no tenant;
   - na v1 uma permissão não sai da API, nem uma API ou um papel são apagados, para que nada aponte para algo que sumiu;

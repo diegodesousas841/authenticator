@@ -15,6 +15,11 @@ services:
       DATABASE_URL: postgres://authenticator_app:authenticator_app@postgres:5432/app?sslmode=disable
       # O papel dono das tabelas: cmd/migrate e criação dos bancos de teste.
       MIGRATE_DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable
+      # Base do issuer de cada tenant, http://localhost:8080/t/<slug> (ADR 0007).
+      ISSUER_BASE_URL: http://localhost:${HTTP_PORT:-8080}
+      # Chave mestra das chaves de assinatura, só para desenvolvimento: fora
+      # daqui, ela vem de um cofre de segredos e nunca do repositório.
+      KEY_ENCRYPTION_KEY: ZGV2LW9ubHktbWFzdGVyLWtleS0zMi1ieXRlcyEhISE=
     # Porta do entrypoint api (HTTP_ADDR padrão :8080). Publicada no `make up`
     # e no `make run`.
     ports:

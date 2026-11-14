@@ -3,21 +3,24 @@ package application
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/diegodesousas841/authenticator/internal/access/domain"
 )
 
 // ResolvePermissionsInput pede as permissões de um token para uma API. Defaults
-// e Allowed vêm do client que pede o token: o padrão quando Requested vem
-// vazio e, para um usuário, o limite do que o client pode usar.
+// e Allowed são os scopes do client que pede o token, como ele os guarda: pares
+// de API e permissão, de qualquer API do tenant. Só os da API do audience
+// valem: o padrão quando Requested vem vazio e, para um usuário, o limite do
+// que o client pode usar.
 type ResolvePermissionsInput struct {
 	TenantID    string
 	Audience    string
 	SubjectType string
 	SubjectID   string
 	Requested   []string
-	Defaults    []string
-	Allowed     []string
+	Defaults    []RolePermissionInput
+	Allowed     []RolePermissionInput
 }
 
 // ResolvePermissionsOutput são as permissões efetivas, que vão no claim scope.
@@ -38,7 +41,8 @@ func NewResolvePermissions(apis APIAudienceFinder, roles SubjectRoles) *ResolveP
 
 // Execute devolve as permissões efetivas na API do audience. Devolve
 // ErrTenantNotFound, ErrAPINotFound, ErrSubjectNotFound ou os erros de
-// validação do domínio, embrulhados.
+// validação do domínio, embrulhados. Um item pedido sem a forma de permissão
+// não é erro: só não entra no token.
 func (uc *ResolvePermissions) Execute(ctx context.Context, in ResolvePermissionsInput) (ResolvePermissionsOutput, error) {
 	tenantID, err := domain.ParseTenantID(in.TenantID)
 	if err != nil {
@@ -52,7 +56,7 @@ func (uc *ResolvePermissions) Execute(ctx context.Context, in ResolvePermissions
 	if err != nil {
 		return ResolvePermissionsOutput{}, fmt.Errorf("calculando permissões: %w", err)
 	}
-	lists, err := parsePermissionLists(in.Requested, in.Defaults, in.Allowed)
+	requested, err := requestedPermissions(in.Requested)
 	if err != nil {
 		return ResolvePermissionsOutput{}, fmt.Errorf("calculando permissões: %w", err)
 	}
@@ -61,6 +65,14 @@ func (uc *ResolvePermissions) Execute(ctx context.Context, in ResolvePermissions
 	if err != nil {
 		return ResolvePermissionsOutput{}, fmt.Errorf("calculando permissões em %s: %w", audience, err)
 	}
+	defaults, err := permissionsInAPI(in.Defaults, api.ID)
+	if err != nil {
+		return ResolvePermissionsOutput{}, fmt.Errorf("calculando permissões: %w", err)
+	}
+	allowed, err := permissionsInAPI(in.Allowed, api.ID)
+	if err != nil {
+		return ResolvePermissionsOutput{}, fmt.Errorf("calculando permissões: %w", err)
+	}
 	roles, err := uc.roles.RolesOf(ctx, tenantID, subject)
 	if err != nil {
 		return ResolvePermissionsOutput{}, fmt.Errorf("calculando permissões de %s: %w", subject.ID, err)
@@ -68,21 +80,41 @@ func (uc *ResolvePermissions) Execute(ctx context.Context, in ResolvePermissions
 
 	held := domain.HeldPermissions(roles, api.ID)
 	if subject.Type == domain.SubjectClient {
-		return ResolvePermissionsOutput{Permissions: domain.EffectiveForClient(held, lists[0], lists[1]).Strings()}, nil
+		return ResolvePermissionsOutput{Permissions: domain.EffectiveForClient(held, requested, defaults).Strings()}, nil
 	}
-	return ResolvePermissionsOutput{Permissions: domain.EffectiveForUser(held, lists[0], lists[1], lists[2]).Strings()}, nil
+	return ResolvePermissionsOutput{Permissions: domain.EffectiveForUser(held, requested, defaults, allowed).Strings()}, nil
 }
 
-func parsePermissionLists(raw ...[]string) ([]domain.Permissions, error) {
-	lists := make([]domain.Permissions, 0, len(raw))
-	for _, list := range raw {
-		permissions, err := domain.NewPermissions(list)
+// requestedPermissions devolve as permissões pedidas, cada uma uma vez. Um item
+// sem a forma de permissão, como o openid do OIDC (veja ADR 0006), não é
+// permissão de nenhuma API e fica de fora, como ficaria na interseção.
+func requestedPermissions(raw []string) (domain.Permissions, error) {
+	var names []string
+	for _, name := range raw {
+		if _, err := domain.NewPermission(name); err == nil && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return domain.NewPermissions(names)
+}
+
+// permissionsInAPI valida os scopes do client e devolve as permissões dos que
+// são da API api. Os de outras APIs ficam de fora, mas também são validados.
+func permissionsInAPI(scopes []RolePermissionInput, api domain.APIID) (domain.Permissions, error) {
+	var names []string
+	for _, scope := range scopes {
+		apiID, err := domain.ParseAPIID(scope.APIID)
 		if err != nil {
 			return nil, err
 		}
-		lists = append(lists, permissions)
+		if _, err := domain.NewPermission(scope.Permission); err != nil {
+			return nil, err
+		}
+		if apiID == api {
+			names = append(names, scope.Permission)
+		}
 	}
-	return lists, nil
+	return domain.NewPermissions(names)
 }
 
 // CheckPermissionsInput pede para conferir permissões de APIs do tenant.

@@ -23,3 +23,20 @@ func TestNewKeyIDGeneratesIncreasingIDs(t *testing.T) {
 		t.Errorf("NewKeyID gerou %s e depois %s, quer IDs crescentes", first, second)
 	}
 }
+
+func TestNewTokenIDGeneratesDistinctIDs(t *testing.T) {
+	t.Parallel()
+
+	ids := idgen.IDs{}
+	first, err := ids.NewTokenID()
+	if err != nil {
+		t.Fatalf("NewTokenID: %v", err)
+	}
+	second, err := ids.NewTokenID()
+	if err != nil {
+		t.Fatalf("NewTokenID: %v", err)
+	}
+	if first == second {
+		t.Errorf("NewTokenID repetiu o jti %s", first)
+	}
+}

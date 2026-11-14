@@ -1,7 +1,7 @@
 // Package http expõe oauth em HTTP: a administração das chaves de assinatura
-// de um tenant, numa API JSON. É montado pelo cmd/api e, até a stack 10 do
-// roadmap, a administração não tem autenticação: só pode ficar acessível em
-// rede interna.
+// de um tenant, numa API JSON, e as rotas públicas do issuer de cada tenant. É
+// montado pelo cmd/api. Até a stack 10 do roadmap, a administração não tem
+// autenticação: só pode ficar acessível em rede interna.
 package http
 
 import (

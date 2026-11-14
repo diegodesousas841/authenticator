@@ -1,6 +1,7 @@
 package http
 
 import (
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -25,6 +26,18 @@ type listKeysResponse struct {
 
 func toKeyResponse(key application.KeyOutput) keyResponse {
 	return keyResponse{ID: key.ID, Algorithm: key.Algorithm, State: key.State, CreatedAt: key.CreatedAt, ActivatesAt: key.ActivatesAt}
+}
+
+// jwksResponse é o JWK Set do RFC 7517. Cada chave já vem em JSON da
+// infraestrutura que a gerou.
+type jwksResponse struct {
+	Keys []json.RawMessage `json:"keys"`
+}
+
+// discoveryResponse são os metadados do OpenID Connect Discovery 1.0.
+type discoveryResponse struct {
+	Issuer  string `json:"issuer"`
+	JWKSURI string `json:"jwks_uri"`
 }
 
 // errorStatuses são os erros de negócio que não respondem 400.

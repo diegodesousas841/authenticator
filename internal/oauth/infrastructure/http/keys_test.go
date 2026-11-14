@@ -28,8 +28,10 @@ var (
 
 func unexpectedUseCases(t *testing.T) oauthhttp.UseCases {
 	return oauthhttp.UseCases{
-		RotateKey: unexpected[application.RotateKeyInput, application.KeyOutput](t),
-		ListKeys:  unexpected[application.ListKeysInput, []application.KeyOutput](t),
+		RotateKey:     unexpected[application.RotateKeyInput, application.KeyOutput](t),
+		ListKeys:      unexpected[application.ListKeysInput, []application.KeyOutput](t),
+		PublishedKeys: unexpected[application.PublishedKeysInput, application.PublishedKeysOutput](t),
+		ResolveIssuer: unexpected[application.ResolveIssuerInput, application.ResolveIssuerOutput](t),
 	}
 }
 

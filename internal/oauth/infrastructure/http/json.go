@@ -34,10 +34,31 @@ type jwksResponse struct {
 	Keys []json.RawMessage `json:"keys"`
 }
 
-// discoveryResponse são os metadados do OpenID Connect Discovery 1.0.
+// discoveryResponse são os metadados do OpenID Connect Discovery 1.0 e do RFC
+// 8414.
 type discoveryResponse struct {
-	Issuer  string `json:"issuer"`
-	JWKSURI string `json:"jwks_uri"`
+	Issuer                            string   `json:"issuer"`
+	JWKSURI                           string   `json:"jwks_uri"`
+	TokenEndpoint                     string   `json:"token_endpoint"`
+	GrantTypesSupported               []string `json:"grant_types_supported"`
+	TokenEndpointAuthMethodsSupported []string `json:"token_endpoint_auth_methods_supported"`
+}
+
+// tokenResponse é a resposta de sucesso do /token (RFC 6749, seção 5.1).
+type tokenResponse struct {
+	AccessToken string `json:"access_token"`
+	TokenType   string `json:"token_type"`
+	ExpiresIn   int64  `json:"expires_in"`
+	Scope       string `json:"scope"`
+}
+
+func toTokenResponse(out application.TokenOutput) tokenResponse {
+	return tokenResponse{
+		AccessToken: out.AccessToken,
+		TokenType:   out.TokenType,
+		ExpiresIn:   int64(out.ExpiresIn.Seconds()),
+		Scope:       out.Scope,
+	}
 }
 
 // errorStatuses são os erros de negócio que não respondem 400.
@@ -45,4 +66,6 @@ var errorStatuses = []httpserver.ErrorStatus{
 	{Err: application.ErrTenantNotFound, Status: http.StatusNotFound},
 	{Err: domain.ErrKeyRotationPending, Status: http.StatusConflict},
 	{Err: application.ErrKeyRotationConflict, Status: http.StatusConflict},
+	{Err: application.ErrInvalidClient, Status: http.StatusUnauthorized},
+	{Err: application.ErrSigningKeyNotFound, Status: http.StatusServiceUnavailable},
 }

@@ -51,7 +51,7 @@ func TestJWKSOfATenantWithoutKeysIsAnEmptySet(t *testing.T) {
 	assertResponse(t, serveIssuer(uc, jwksPath), http.StatusOK, `{"keys":[]}`)
 }
 
-func TestDiscoveryAnnouncesTheIssuerAndTheJWKS(t *testing.T) {
+func TestDiscoveryAnnouncesTheIssuerAndItsEndpoints(t *testing.T) {
 	t.Parallel()
 
 	uc := unexpectedUseCases(t)
@@ -64,7 +64,9 @@ func TestDiscoveryAnnouncesTheIssuerAndTheJWKS(t *testing.T) {
 
 	rec := serveIssuer(uc, configPath)
 
-	assertResponse(t, rec, http.StatusOK, `{"issuer":"`+issuer+`","jwks_uri":"`+issuer+`/jwks.json"}`)
+	assertResponse(t, rec, http.StatusOK, `{"issuer":"`+issuer+`","jwks_uri":"`+issuer+`/jwks.json",`+
+		`"token_endpoint":"`+issuer+`/token","grant_types_supported":["client_credentials"],`+
+		`"token_endpoint_auth_methods_supported":["client_secret_basic","client_secret_post"]}`)
 	if got.Slug != "acme" {
 		t.Errorf("Slug = %q, quer acme", got.Slug)
 	}

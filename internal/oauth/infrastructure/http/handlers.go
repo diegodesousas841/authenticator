@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/diegodesousas841/authenticator/internal/oauth/application"
+	"github.com/diegodesousas841/authenticator/internal/oauth/domain"
 	"github.com/diegodesousas841/authenticator/internal/platform/httpserver"
 )
 
@@ -22,6 +23,8 @@ type UseCases struct {
 	ListKeys      UseCase[application.ListKeysInput, []application.KeyOutput]
 	PublishedKeys UseCase[application.PublishedKeysInput, application.PublishedKeysOutput]
 	ResolveIssuer UseCase[application.ResolveIssuerInput, application.ResolveIssuerOutput]
+	// IssueClientCredentialsToken atende o /token com client_credentials.
+	IssueClientCredentialsToken UseCase[application.ClientCredentialsInput, application.TokenOutput]
 }
 
 // Handlers atende as rotas de AdminRoutes e de IssuerRoutes.
@@ -86,7 +89,13 @@ func (h *Handlers) Discovery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setCacheable(w)
-	h.respond.JSON(w, r, http.StatusOK, discoveryResponse{Issuer: out.Issuer, JWKSURI: out.Issuer + jwksPath})
+	h.respond.JSON(w, r, http.StatusOK, discoveryResponse{
+		Issuer:                            out.Issuer,
+		JWKSURI:                           out.Issuer + jwksPath,
+		TokenEndpoint:                     out.Issuer + tokenPath,
+		GrantTypesSupported:               []string{string(domain.GrantClientCredentials)},
+		TokenEndpointAuthMethodsSupported: tokenAuthMethods,
+	})
 }
 
 // setCacheable deixa a resposta pública em cache por JWKSMaxAge. Só as

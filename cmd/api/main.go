@@ -141,6 +141,7 @@ func modules(ctx context.Context, deps app.Deps, cfg config) ([]httpserver.Modul
 		Permissions:  accessapi.PermissionResolver(deps),
 		ClientLookup: clientapi.ClientFinder(deps),
 		Users:        users,
+		Profiles:     identityapi.UserFinder(deps),
 	})...), nil
 }
 

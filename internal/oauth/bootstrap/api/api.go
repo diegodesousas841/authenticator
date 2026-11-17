@@ -161,6 +161,8 @@ type Contexts struct {
 	ClientLookup client.Lookup
 	// Users confere o login do frontend.
 	Users identity.Authentication
+	// Profiles lê o perfil do usuário no /userinfo.
+	Profiles identity.UserLookup
 }
 
 // Modules devolve as rotas de administração das chaves e as rotas públicas do
@@ -209,11 +211,11 @@ func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 		RedeemAuthorizationCode: application.NewRedeemAuthorizationCode(application.AuthorizationCodeDeps{
 			Tenants: resolver, Clients: clients, Directory: directory, Codes: codes,
 			Keys: keys, IDs: ids, Opener: cfg.Sealer, Signer: signer, Clock: now, IssuerBase: cfg.IssuerBase,
-			Families: refresh, FamilyIDs: ids, Tokens: tokens,
+			Families: refresh, FamilyIDs: ids, Tokens: tokens, IDSigner: signer,
 		}),
 		RefreshAccessToken: application.NewRefreshAccessToken(application.RefreshTokenDeps{
 			Tenants: resolver, Clients: clients, Directory: directory, Refresh: refresh, Permissions: permissions,
-			Keys: keys, IDs: ids, Opener: cfg.Sealer, Signer: signer, Tokens: tokens, Clock: now, IssuerBase: cfg.IssuerBase,
+			Keys: keys, IDs: ids, Opener: cfg.Sealer, Signer: signer, IDSigner: signer, Tokens: tokens, Clock: now, IssuerBase: cfg.IssuerBase,
 		}),
 		RevokeToken: application.NewRevokeToken(application.RevokeTokenDeps{
 			Tenants: resolver, Clients: clients, Directory: directory, Refresh: refresh,
@@ -221,6 +223,10 @@ func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 		IntrospectToken: application.NewIntrospectToken(application.IntrospectTokenDeps{
 			Tenants: resolver, Clients: clients, Refresh: refresh, Keys: keys, Verifier: jose.NewVerifier(),
 			Clock: now, IssuerBase: cfg.IssuerBase, Policy: cfg.policy,
+		}),
+		UserInfo: application.NewUserInfo(application.UserInfoDeps{
+			Tenants: resolver, Keys: keys, Verifier: jose.NewVerifier(), Policy: cfg.policy,
+			Profiles: identity.NewProfiles(c.Profiles), Clock: now, IssuerBase: cfg.IssuerBase,
 		}),
 	})
 	return []httpserver.Module{

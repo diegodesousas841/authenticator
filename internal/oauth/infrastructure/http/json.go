@@ -38,10 +38,16 @@ type jwksResponse struct {
 // 8414.
 type discoveryResponse struct {
 	Issuer                            string   `json:"issuer"`
+	AuthorizationEndpoint             string   `json:"authorization_endpoint"`
 	JWKSURI                           string   `json:"jwks_uri"`
 	TokenEndpoint                     string   `json:"token_endpoint"`
+	ResponseTypesSupported            []string `json:"response_types_supported"`
 	GrantTypesSupported               []string `json:"grant_types_supported"`
 	TokenEndpointAuthMethodsSupported []string `json:"token_endpoint_auth_methods_supported"`
+	CodeChallengeMethodsSupported     []string `json:"code_challenge_methods_supported"`
+	// AuthorizationResponseISSParameter anuncia o iss na volta ao client (RFC
+	// 9207).
+	AuthorizationResponseISSParameter bool `json:"authorization_response_iss_parameter_supported"`
 }
 
 // tokenResponse é a resposta de sucesso do /token (RFC 6749, seção 5.1).

@@ -28,6 +28,9 @@ type UseCases struct {
 	IssueClientCredentialsToken UseCase[application.ClientCredentialsInput, application.TokenOutput]
 	RedeemAuthorizationCode     UseCase[application.AuthorizationCodeInput, application.TokenOutput]
 	RefreshAccessToken          UseCase[application.RefreshTokenInput, application.TokenOutput]
+	// RevokeToken e IntrospectToken atendem o /revoke e o /introspect.
+	RevokeToken     UseCase[application.RevokeTokenInput, application.RevokeTokenOutput]
+	IntrospectToken UseCase[application.IntrospectTokenInput, application.IntrospectTokenOutput]
 	// Authorize e Resume atendem o /authorize e a volta do navegador.
 	Authorize UseCase[application.AuthorizeInput, application.AuthorizeOutput]
 	Resume    UseCase[application.ResumeInput, application.AuthorizeOutput]
@@ -114,6 +117,10 @@ func (h *Handlers) Discovery(w http.ResponseWriter, r *http.Request) {
 			string(domain.GrantAuthorizationCode), string(domain.GrantClientCredentials), string(domain.GrantRefreshToken),
 		},
 		TokenEndpointAuthMethodsSupported: tokenAuthMethods,
+		RevocationEndpoint:                out.Issuer + revokePath,
+		RevocationAuthMethodsSupported:    tokenAuthMethods,
+		IntrospectionEndpoint:             out.Issuer + introspectPath,
+		IntrospectionAuthMethodsSupported: introspectAuthMethods,
 		CodeChallengeMethodsSupported:     []string{"S256"},
 		AuthorizationResponseISSParameter: true,
 	})

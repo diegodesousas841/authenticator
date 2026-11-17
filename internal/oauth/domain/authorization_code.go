@@ -28,6 +28,7 @@ type AuthorizationCode struct {
 	Resource      Resource
 	Scope         Scope
 	CodeChallenge CodeChallenge
+	Nonce         Nonce
 	AuthTime      time.Time
 	ExpiresAt     time.Time
 }
@@ -44,7 +45,7 @@ func IssueCode(req AuthorizationRequest, hash TokenHash, now time.Time) (Authori
 	return AuthorizationCode{
 		Hash: hash, TenantID: req.TenantID, ClientID: req.Params.ClientID, UserID: req.UserID,
 		RedirectURI: req.Params.RedirectURI, Resource: req.Params.Resource, Scope: req.Granted,
-		CodeChallenge: req.Params.CodeChallenge, AuthTime: req.AuthTime, ExpiresAt: now.Add(AuthorizationCodeLifetime),
+		CodeChallenge: req.Params.CodeChallenge, Nonce: req.Params.Nonce, AuthTime: req.AuthTime, ExpiresAt: now.Add(AuthorizationCodeLifetime),
 	}, nil
 }
 

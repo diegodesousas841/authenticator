@@ -3,6 +3,7 @@ package application_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/diegodesousas841/authenticator/internal/oauth/application"
 	"github.com/diegodesousas841/authenticator/internal/oauth/domain"
@@ -34,13 +35,78 @@ func TestAuthorizeWithoutSessionSendsTheBrowserToLogin(t *testing.T) {
 	if q.Get("login_challenge") != opaque(2) || q.Get("tenant") != "acme" || q.Get("lang") != "pt" {
 		t.Errorf("login = %s, quer o desafio %s, o tenant e a query da página", out.RedirectTo, opaque(2))
 	}
-	if out.Binding != opaque(1) {
-		t.Errorf("cookie do pedido = %q, quer %q", out.Binding, opaque(1))
+	if out.Binding != opaque(1) || out.Session != "" {
+		t.Errorf("cookies = pedido %q, sessão %q; quer só o do pedido", out.Binding, out.Session)
 	}
 	req := d.requests.only(t)
 	if req.Stage != domain.StageLogin || req.Challenge != opaqueHash(t, 2) || req.Binding != opaqueHash(t, 1) ||
 		req.Params.State.String() != "xyz" || req.Params.Resource.String() != billingAPI {
 		t.Errorf("pedido gravado = %+v", req)
+	}
+}
+
+func TestAuthorizeWithSessionAndConsentIssuesTheCode(t *testing.T) {
+	t.Parallel()
+
+	d := newAuthorizeDeps()
+	d.sessions.withSession(t, 99, fixedTime.Add(-time.Hour))
+	d.consents.approve(t, "invoices:read invoices:write")
+	in := authorizeInput()
+	in.Session = opaque(99)
+	out := authorize(t, d, in)
+
+	q := query(t, out.RedirectTo, spaCallback)
+	if q.Get("code") != opaque(2) || q.Get("state") != "xyz" || q.Get("iss") != acmeIssuerURL {
+		t.Errorf("volta ao client = %s", out.RedirectTo)
+	}
+	code, ok := d.codes.byHash[opaqueHash(t, 2)]
+	if !ok || code.UserID != anaID || code.ClientID != spaID || code.Scope.String() != "invoices:read" ||
+		!code.AuthTime.Equal(fixedTime.Add(-time.Hour)) {
+		t.Errorf("código gravado = %+v, %v", code, ok)
+	}
+	if len(d.requests.byID) != 0 {
+		t.Error("um pedido que terminou na hora ficou gravado")
+	}
+	got := d.permissions.last
+	if got.UserID != anaID || got.Requested.String() != "invoices:read" || len(got.Allowed) != 2 || len(got.Defaults) != 1 {
+		t.Errorf("pedido de permissões = %+v", got)
+	}
+}
+
+func TestAuthorizeAsksConsentForNewPermissions(t *testing.T) {
+	t.Parallel()
+
+	for name, approve := range map[string]string{"sem consentimento": "", "consentimento de menos": "invoices:write"} {
+		d := newAuthorizeDeps()
+		d.sessions.withSession(t, 99, fixedTime)
+		if approve != "" {
+			d.consents.approve(t, approve)
+		}
+		in := authorizeInput()
+		in.Session = opaque(99)
+		out := authorize(t, d, in)
+
+		q := query(t, out.RedirectTo, "https://login.acme.com/consent")
+		if q.Get("consent_challenge") != opaque(2) || q.Get("tenant") != "acme" {
+			t.Errorf("%s: consentimento = %s", name, out.RedirectTo)
+		}
+		req := d.requests.only(t)
+		if req.Stage != domain.StageConsent || req.UserID != anaID || req.Granted.String() != "invoices:read" {
+			t.Errorf("%s: pedido gravado = %+v", name, req)
+		}
+	}
+}
+
+func TestAuthorizeIgnoresUnknownOrExpiredSessions(t *testing.T) {
+	t.Parallel()
+
+	for _, cookie := range []string{opaque(98), "x", opaque(99)} {
+		d := newAuthorizeDeps()
+		d.sessions.withSession(t, 99, fixedTime.Add(-domain.SessionLifetime))
+		in := authorizeInput()
+		in.Session = cookie
+		out := authorize(t, d, in)
+		query(t, out.RedirectTo, "https://login.acme.com/login")
 	}
 }
 
@@ -61,6 +127,14 @@ func TestAuthorizeReturnsBusinessErrorsToTheClient(t *testing.T) {
 		{"PKCE plain", func(in *application.AuthorizeInput, _ *authorizeDeps) { in.CodeChallengeMethod = "plain" }, "invalid_request"},
 		{"sem resource", func(in *application.AuthorizeInput, _ *authorizeDeps) { in.Resources = nil }, "invalid_target"},
 		{"scope malformado", func(in *application.AuthorizeInput, _ *authorizeDeps) { in.Scope = "a  b" }, "invalid_scope"},
+		{"resource que não é API", func(in *application.AuthorizeInput, d *authorizeDeps) {
+			in.Resources, in.Session = []string{"https://payments.acme.com"}, opaque(99)
+			d.sessions.withSession(t, 99, fixedTime)
+		}, "invalid_target"},
+		{"nenhuma permissão", func(in *application.AuthorizeInput, d *authorizeDeps) {
+			in.Session, d.permissions.held = opaque(99), nil
+			d.sessions.withSession(t, 99, fixedTime)
+		}, "invalid_scope"},
 	}
 	for _, tt := range tests {
 		d := newAuthorizeDeps()
@@ -116,11 +190,17 @@ func TestAuthorizePropagatesServerErrors(t *testing.T) {
 	tests := map[string]func(*authorizeDeps){
 		"falha ao gravar":  func(d *authorizeDeps) { d.requests.err = errBoom },
 		"falha nos tokens": func(d *authorizeDeps) { d.tokens.err = errBoom },
+		"falha nas permissões": func(d *authorizeDeps) {
+			d.permissions.err = errBoom
+			d.sessions.withSession(t, 1, fixedTime)
+		},
 	}
 	for name, change := range tests {
 		d := newAuthorizeDeps()
 		change(d)
-		out, err := application.NewAuthorize(d.deps(t)).Execute(t.Context(), authorizeInput())
+		in := authorizeInput()
+		in.Session = opaque(1)
+		out, err := application.NewAuthorize(d.deps(t)).Execute(t.Context(), in)
 		if !errors.Is(err, errBoom) || out.RedirectTo != "" {
 			t.Errorf("%s: Execute = %+v, %v; quer errBoom sem redirecionar", name, out, err)
 		}

@@ -6,22 +6,26 @@ import (
 	"fmt"
 	"maps"
 	"net/url"
+	"time"
 
 	"github.com/diegodesousas841/authenticator/internal/oauth/domain"
 )
 
 // Parâmetros que o authenticator acrescenta às URLs do frontend e do client.
 const (
-	loginChallengeParam = "login_challenge"
-	tenantParam         = "tenant"
-	stateParam          = "state"
-	errorParam          = "error"
+	loginChallengeParam   = "login_challenge"
+	consentChallengeParam = "consent_challenge"
+	tenantParam           = "tenant"
+	codeParam             = "code"
+	stateParam            = "state"
+	errorParam            = "error"
 	// issuerParam identifica quem respondeu, contra o mix-up de servidores
 	// (RFC 9207).
 	issuerParam = "iss"
 )
 
-// AuthorizeInput é o GET /authorize de um navegador.
+// AuthorizeInput é o GET /authorize de um navegador. Session é o cookie de
+// sessão, vazio se o navegador não tem.
 type AuthorizeInput struct {
 	Slug                string
 	ResponseType        string
@@ -32,26 +36,36 @@ type AuthorizeInput struct {
 	CodeChallenge       string
 	CodeChallengeMethod string
 	Resources           []string
+	Session             string
 }
 
 // AuthorizeOutput é para onde o navegador vai e os cookies a gravar antes.
 type AuthorizeOutput struct {
-	// RedirectTo é o frontend, ou o redirect_uri do client com o erro.
+	// RedirectTo é o frontend, ou o redirect_uri do client com o código ou o
+	// erro.
 	RedirectTo string
 	// Binding é o cookie do pedido, vazio quando não muda.
 	Binding string
+	// Session é o cookie de sessão, vazio quando não muda, e vale até
+	// SessionExpiresAt.
+	Session          string
+	SessionExpiresAt time.Time
 }
 
 // AuthorizeDeps são as portas do Authorize.
 type AuthorizeDeps struct {
-	Tenants    TenantResolver
-	Clients    ClientDirectory
-	Requests   RequestSaver
-	Tokens     OpaqueTokenGenerator
-	IDs        RequestIDGenerator
-	Clock      Clock
-	IssuerBase domain.IssuerBase
-	Frontend   FrontendURLs
+	Tenants     TenantResolver
+	Clients     ClientDirectory
+	Permissions UserPermissionResolver
+	Requests    RequestSaver
+	Sessions    SessionFinder
+	Consents    ConsentFinder
+	Codes       CodeCreator
+	Tokens      OpaqueTokenGenerator
+	IDs         RequestIDGenerator
+	Clock       Clock
+	IssuerBase  domain.IssuerBase
+	Frontend    FrontendURLs
 }
 
 // Authorize começa o authorization_code (veja ADR 0010).
@@ -64,7 +78,8 @@ func NewAuthorize(deps AuthorizeDeps) *Authorize {
 	return &Authorize{flow: authorization{deps: deps}}
 }
 
-// Execute valida o pedido, grava-o e manda o navegador ao login do frontend. Um client desconhecido ou um redirect_uri que não confere
+// Execute valida o pedido e decide o próximo passo: o login, o consentimento
+// ou o código. Um client desconhecido ou um redirect_uri que não confere
 // devolvem ErrInvalidClient ou domain.ErrInvalidRedirectURI e nunca
 // redirecionam. Os demais erros de negócio voltam ao client no RedirectTo.
 // Devolve também ErrTenantNotFound, embrulhado.
@@ -102,7 +117,10 @@ func (uc *Authorize) Execute(ctx context.Context, in AuthorizeInput) (AuthorizeO
 	}
 	now := uc.flow.deps.Clock.Now()
 	req := domain.NewAuthorizationRequest(id, tenant.ID, params, binding.Hash(), now)
-	out, err := uc.flow.advance(ctx, tenant, &req)
+	if err := uc.flow.restoreSession(ctx, &req, in.Session, now); err != nil {
+		return AuthorizeOutput{}, err
+	}
+	out, err := uc.flow.advance(ctx, tenant, client, &req, "", now)
 	if err != nil {
 		return AuthorizeOutput{}, err
 	}
@@ -140,17 +158,135 @@ type authorization struct {
 	deps AuthorizeDeps
 }
 
-// advance leva o pedido ao próximo passo: o login no frontend.
-func (f authorization) advance(ctx context.Context, tenant Tenant, req *domain.AuthorizationRequest) (AuthorizeOutput, error) {
+// restoreSession registra no pedido o usuário da sessão do cookie raw, se ela
+// existe e ainda vale. Um cookie desconhecido só faz o navegador passar pelo
+// login.
+func (f authorization) restoreSession(ctx context.Context, req *domain.AuthorizationRequest, raw string, now time.Time) error {
+	token, ok := domain.ParseOpaqueToken(raw)
+	if !ok {
+		return nil
+	}
+	session, err := f.deps.Sessions.Find(ctx, req.TenantID, token.Hash())
+	switch {
+	case errors.Is(err, ErrLoginSessionNotFound):
+		return nil
+	case err != nil:
+		return fmt.Errorf("lendo a sessão no tenant %s: %w", req.TenantID, err)
+	}
+	if session.ActiveAt(now) {
+		req.Authenticate(session.UserID, session.AuthTime)
+	}
+	return nil
+}
+
+// advance leva o pedido ao próximo passo: o login sem usuário, o
+// consentimento sem um que cubra as permissões, ou o código. expected é o
+// passo gravado, vazio num pedido que ainda não foi gravado.
+func (f authorization) advance(
+	ctx context.Context, tenant Tenant, client ClientInfo, req *domain.AuthorizationRequest, expected domain.AuthorizationStage, now time.Time,
+) (AuthorizeOutput, error) {
+	if req.UserID == "" {
+		challenge, err := f.deps.Tokens.NewOpaqueToken()
+		if err != nil {
+			return AuthorizeOutput{}, fmt.Errorf("gerando o desafio do login: %w", err)
+		}
+		req.AwaitLogin(challenge.Hash())
+		if err := f.save(ctx, *req, expected); err != nil {
+			return AuthorizeOutput{}, err
+		}
+		return AuthorizeOutput{RedirectTo: frontendURL(f.deps.Frontend.Login, loginChallengeParam, challenge, tenant.Slug)}, nil
+	}
+
+	back := f.back(tenant, req.Params.RedirectURI, req.Params.State)
+	granted, err := f.deps.Permissions.ResolveForUser(ctx, UserPermissionsRequest{
+		TenantID: req.TenantID, Audience: req.Params.Resource, UserID: req.UserID, Requested: req.Params.Scope,
+		Defaults: client.DefaultScopes, Allowed: client.AllowedScopes,
+	})
+	if err == nil && granted.IsEmpty() {
+		err = fmt.Errorf("%w: nenhuma permissão de %s em %s", domain.ErrInvalidScope, req.UserID, req.Params.Resource)
+	}
+	if err != nil {
+		return f.end(ctx, req, expected, back, err)
+	}
+
+	consent, err := f.deps.Consents.Find(ctx, req.TenantID, req.UserID, client.ID, req.Params.Resource)
+	switch {
+	case err == nil && consent.Covers(granted):
+		req.Granted = granted
+		return f.issueCode(ctx, req, expected, back, now)
+	case err != nil && !errors.Is(err, ErrConsentNotFound):
+		return AuthorizeOutput{}, fmt.Errorf("lendo o consentimento de %s: %w", req.UserID, err)
+	}
+
 	challenge, err := f.deps.Tokens.NewOpaqueToken()
 	if err != nil {
-		return AuthorizeOutput{}, fmt.Errorf("gerando o desafio do login: %w", err)
+		return AuthorizeOutput{}, fmt.Errorf("gerando o desafio do consentimento: %w", err)
 	}
-	req.AwaitLogin(challenge.Hash())
-	if err := f.deps.Requests.Create(ctx, *req); err != nil {
-		return AuthorizeOutput{}, fmt.Errorf("gravando o pedido %s: %w", req.ID, err)
+	if err := req.AwaitConsent(granted, challenge.Hash()); err != nil {
+		return AuthorizeOutput{}, fmt.Errorf("esperando o consentimento do pedido %s: %w", req.ID, err)
 	}
-	return AuthorizeOutput{RedirectTo: frontendURL(f.deps.Frontend.Login, loginChallengeParam, challenge, tenant.Slug)}, nil
+	if err := f.save(ctx, *req, expected); err != nil {
+		return AuthorizeOutput{}, err
+	}
+	return AuthorizeOutput{RedirectTo: frontendURL(f.deps.Frontend.Consent, consentChallengeParam, challenge, tenant.Slug)}, nil
+}
+
+// issueCode termina o pedido com o código. O pedido é apagado antes de o
+// código existir, para que duas voltas do navegador não emitam dois códigos.
+func (f authorization) issueCode(
+	ctx context.Context, req *domain.AuthorizationRequest, expected domain.AuthorizationStage, back clientRedirect, now time.Time,
+) (AuthorizeOutput, error) {
+	if err := f.complete(ctx, req, expected); err != nil {
+		return AuthorizeOutput{}, err
+	}
+	token, err := f.deps.Tokens.NewOpaqueToken()
+	if err != nil {
+		return AuthorizeOutput{}, fmt.Errorf("gerando o código: %w", err)
+	}
+	code, err := domain.IssueCode(*req, token.Hash(), now)
+	if err != nil {
+		return back.fail(err)
+	}
+	if err := f.deps.Codes.Create(ctx, code); err != nil {
+		return AuthorizeOutput{}, fmt.Errorf("gravando o código do pedido %s: %w", req.ID, err)
+	}
+	return back.success(token), nil
+}
+
+// end termina o pedido com o erro cause, que volta ao client se for de
+// negócio.
+func (f authorization) end(
+	ctx context.Context, req *domain.AuthorizationRequest, expected domain.AuthorizationStage, back clientRedirect, cause error,
+) (AuthorizeOutput, error) {
+	if err := f.complete(ctx, req, expected); err != nil {
+		return AuthorizeOutput{}, err
+	}
+	return back.fail(cause)
+}
+
+func (f authorization) save(ctx context.Context, req domain.AuthorizationRequest, expected domain.AuthorizationStage) error {
+	if expected == "" {
+		if err := f.deps.Requests.Create(ctx, req); err != nil {
+			return fmt.Errorf("gravando o pedido %s: %w", req.ID, err)
+		}
+		return nil
+	}
+	if err := f.deps.Requests.Update(ctx, req, expected); err != nil {
+		return fmt.Errorf("atualizando o pedido %s: %w", req.ID, err)
+	}
+	return nil
+}
+
+// complete apaga o pedido gravado. Um pedido que nunca foi gravado não tem o
+// que apagar.
+func (f authorization) complete(ctx context.Context, req *domain.AuthorizationRequest, expected domain.AuthorizationStage) error {
+	if expected == "" {
+		return nil
+	}
+	if err := f.deps.Requests.Complete(ctx, req.TenantID, req.ID, expected); err != nil {
+		return fmt.Errorf("terminando o pedido %s: %w", req.ID, err)
+	}
+	return nil
 }
 
 func (f authorization) back(tenant Tenant, redirect domain.RedirectURI, state domain.State) clientRedirect {
@@ -163,6 +299,10 @@ type clientRedirect struct {
 	redirect domain.RedirectURI
 	state    domain.State
 	issuer   domain.Issuer
+}
+
+func (c clientRedirect) success(code domain.OpaqueToken) AuthorizeOutput {
+	return AuthorizeOutput{RedirectTo: c.url(url.Values{codeParam: {code.Reveal()}})}
 }
 
 // fail devolve cause ao client, se for um erro de negócio. Os demais são do

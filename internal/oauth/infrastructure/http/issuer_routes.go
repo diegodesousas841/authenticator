@@ -17,6 +17,8 @@ const (
 	jwksPath = "/jwks.json"
 	// discoveryPath é o discovery do OIDC, relativo ao issuer.
 	discoveryPath = "/.well-known/openid-configuration"
+	// tokenPath é o token endpoint do issuer.
+	tokenPath = "/token"
 )
 
 // JWKSMaxAge é quanto quem valida tokens pode guardar o JWKS e o discovery em
@@ -29,5 +31,6 @@ func IssuerRoutes(h *Handlers) http.Handler {
 	r := chi.NewRouter()
 	r.Get(jwksPath, h.JWKS)
 	r.Get(discoveryPath, h.Discovery)
+	r.Post(tokenPath, h.Token)
 	return r
 }

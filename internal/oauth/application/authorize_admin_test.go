@@ -24,7 +24,7 @@ func newAdminFixture(t *testing.T) *adminFixture {
 	t.Helper()
 	return &adminFixture{
 		verifier: &fakeVerifier{claims: application.AccessTokenClaims{
-			ID: jtiOne, Issuer: acmeIssuerURL, Subject: portalID, Audience: adminAudience, ClientID: portalID, Scope: "admin",
+			ID: jtiOne, Issuer: acmeIssuerURL, Subject: portalID, Audience: adminAudience, ClientID: portalID, Scope: "admin:manage",
 			IssuedAt: fixedTime, ExpiresAt: fixedTime.Add(domain.AccessTokenLifetime),
 		}},
 		keys:  newFakeKeys(storedKey(t, keyOne, fixedTime.Add(-time.Hour))),

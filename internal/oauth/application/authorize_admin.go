@@ -9,9 +9,17 @@ import (
 	"github.com/diegodesousas841/authenticator/internal/oauth/domain"
 )
 
-// AdminPermission é a permissão da API admin no tenant de sistema (veja ADR
-// 0011). Na v1, ela dá acesso a toda a administração.
-const AdminPermission = "admin"
+const (
+	// AdminPermission é a permissão da API admin no tenant de sistema (veja
+	// ADR 0011), no formato resource:action da ADR 0006. Na v1, ela dá acesso
+	// a toda a administração.
+	AdminPermission = "admin:manage"
+	// DefaultAdminTenantSlug é o tenant de sistema quando a configuração não
+	// diz outro. O cmd/api e o cmd/admin precisam usar o mesmo.
+	DefaultAdminTenantSlug = "system"
+	// DefaultAdminAudience é a API admin quando a configuração não diz outra.
+	DefaultAdminAudience = "https://authenticator/admin"
+)
 
 // AdminAccessInput é o access token de quem chama a API admin.
 type AdminAccessInput struct {

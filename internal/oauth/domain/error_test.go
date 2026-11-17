@@ -28,6 +28,9 @@ func TestErrorsExposeTheirCode(t *testing.T) {
 		{domain.ErrInvalidRedirectURI, "invalid_redirect_uri"},
 		{domain.ErrInvalidGrant, "invalid_grant"},
 		{domain.ErrAccessDenied, "access_denied"},
+		{domain.ErrInvalidRequestID, "invalid_request_id"},
+		{domain.ErrAuthorizationRequestNotFound, "authorization_request_not_found"},
+		{domain.ErrAuthorizationRequestExpired, "authorization_request_expired"},
 	}
 	for _, tt := range tests {
 		var coded interface{ Code() string }

@@ -39,6 +39,11 @@ type AuthorizationCodeDeps struct {
 	Signer     Signer
 	Clock      Clock
 	IssuerBase domain.IssuerBase
+	// Families, FamilyIDs e Tokens abrem a família de refresh do client que
+	// tem o grant refresh_token.
+	Families  RefreshCreator
+	FamilyIDs FamilyIDGenerator
+	Tokens    OpaqueTokenGenerator
 }
 
 // RedeemAuthorizationCode troca o código pelo access token do usuário.
@@ -52,7 +57,8 @@ func NewRedeemAuthorizationCode(deps AuthorizationCodeDeps) *RedeemAuthorization
 }
 
 // Execute identifica o client, resgata o código, confere o redirect_uri e o
-// PKCE e assina o token com a chave ativa. O código é consumido antes das
+// PKCE, assina o token com a chave ativa e, se o client tem o grant
+// refresh_token, abre a família de refresh. O código é consumido antes das
 // conferências: uma tentativa errada também o gasta. Devolve
 // ErrTenantNotFound, ErrInvalidClient, domain.ErrUnauthorizedClient,
 // domain.ErrInvalidGrant ou ErrSigningKeyNotFound, embrulhados.
@@ -96,5 +102,12 @@ func (uc *RedeemAuthorizationCode) Execute(ctx context.Context, in Authorization
 	if err != nil {
 		return TokenOutput{}, err
 	}
-	return TokenOutput{AccessToken: signed, TokenType: TokenTypeBearer, ExpiresIn: token.ExpiresIn(), Scope: token.Scope.String()}, nil
+	refresh := refreshIssuer{families: uc.deps.Families, ids: uc.deps.FamilyIDs, tokens: uc.deps.Tokens}
+	refreshToken, err := refresh.open(ctx, grants, code, now)
+	if err != nil {
+		return TokenOutput{}, err
+	}
+	return TokenOutput{
+		AccessToken: signed, TokenType: TokenTypeBearer, ExpiresIn: token.ExpiresIn(), Scope: token.Scope.String(), RefreshToken: refreshToken,
+	}, nil
 }

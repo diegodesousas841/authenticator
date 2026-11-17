@@ -27,9 +27,12 @@ func withCode(t *testing.T) *authorizeDeps {
 }
 
 type redeemDeps struct {
-	clients *fakeClients
-	signer  *fakeSigner
-	keys    *fakeKeys
+	clients   *fakeClients
+	signer    *fakeSigner
+	keys      *fakeKeys
+	refresh   *fakeRefresh
+	tokens    *fakeOpaqueTokens
+	familyIDs fakeFamilyIDs
 }
 
 func (d *authorizeDeps) redeem(t *testing.T, r redeemDeps) *application.RedeemAuthorizationCode {
@@ -38,12 +41,16 @@ func (d *authorizeDeps) redeem(t *testing.T, r redeemDeps) *application.RedeemAu
 	return application.NewRedeemAuthorizationCode(application.AuthorizationCodeDeps{
 		Tenants: deps.Tenants, Clients: r.clients, Directory: d.directory, Codes: d.codes,
 		Keys: r.keys, IDs: fakeTokenIDs{}, Opener: fakeOpener{}, Signer: r.signer, Clock: d.clock, IssuerBase: deps.IssuerBase,
+		Families: r.refresh, FamilyIDs: r.familyIDs, Tokens: r.tokens,
 	})
 }
 
 func newRedeemDeps(t *testing.T) redeemDeps {
 	t.Helper()
-	return redeemDeps{clients: newFakeClients(), signer: &fakeSigner{}, keys: newFakeKeys(storedKey(t, keyOne, fixedTime.Add(-time.Hour)))}
+	return redeemDeps{
+		clients: newFakeClients(), signer: &fakeSigner{}, keys: newFakeKeys(storedKey(t, keyOne, fixedTime.Add(-time.Hour))),
+		refresh: newFakeRefresh(), tokens: &fakeOpaqueTokens{next: refreshBase},
+	}
 }
 
 func redeemInput() application.AuthorizationCodeInput {
@@ -68,6 +75,47 @@ func TestRedeemIssuesTheUsersTokenToAPublicClient(t *testing.T) {
 	signed := r.signer.signed
 	if signed.Subject != anaID || signed.ClientID != spaID || signed.Audience.String() != billingAPI || signed.Issuer.String() != acmeIssuerURL {
 		t.Errorf("token assinado = %+v", signed)
+	}
+}
+
+// refreshBase faz o primeiro refresh do redeem ser opaque(101), longe dos
+// tokens do pedido.
+const refreshBase = 100
+
+// withRefresh dá à SPA o grant refresh_token.
+func withRefresh(d *authorizeDeps) {
+	d.directory.client.GrantTypes = []string{"authorization_code", "refresh_token"}
+}
+
+func TestRedeemOpensARefreshFamilyForAClientWithTheGrant(t *testing.T) {
+	t.Parallel()
+
+	d, r := withCode(t), newRedeemDeps(t)
+	withRefresh(d)
+	out, err := d.redeem(t, r).Execute(t.Context(), redeemInput())
+	if err != nil {
+		t.Fatalf("Execute = %v", err)
+	}
+	if out.RefreshToken != opaque(refreshBase+1) {
+		t.Errorf("refresh_token = %q, quer %q", out.RefreshToken, opaque(refreshBase+1))
+	}
+	family, token, err := r.refresh.Find(t.Context(), mustTenantID(t, tenantA), opaqueHash(t, refreshBase+1))
+	if err != nil {
+		t.Fatalf("família não gravada: %v", err)
+	}
+	if family.ID.String() != familyOne || family.ClientID != spaID || family.UserID != anaID || family.Scope.String() != "invoices:read" ||
+		family.Resource.String() != billingAPI || !family.ExpiresAt.Equal(fixedTime.Add(domain.RefreshFamilyLifetime)) || token.Used {
+		t.Errorf("família = %+v, refresh = %+v", family, token)
+	}
+}
+
+func TestRedeemWithoutTheRefreshGrantIssuesNoRefresh(t *testing.T) {
+	t.Parallel()
+
+	d, r := withCode(t), newRedeemDeps(t)
+	out, err := d.redeem(t, r).Execute(t.Context(), redeemInput())
+	if err != nil || out.RefreshToken != "" || len(r.refresh.families) != 0 {
+		t.Errorf("Execute = %+v, %v; famílias %d", out, err, len(r.refresh.families))
 	}
 }
 
@@ -120,6 +168,18 @@ func TestRedeemFailures(t *testing.T) {
 		}, domain.ErrInvalidGrant},
 		{"tenant sem chave", func(_ *application.AuthorizationCodeInput, _ *authorizeDeps, r *redeemDeps) { r.keys = newFakeKeys() }, application.ErrSigningKeyNotFound},
 		{"falha ao assinar", func(_ *application.AuthorizationCodeInput, _ *authorizeDeps, r *redeemDeps) { r.signer.err = errBoom }, errBoom},
+		{"falha ao gerar a família", func(_ *application.AuthorizationCodeInput, d *authorizeDeps, r *redeemDeps) {
+			withRefresh(d)
+			r.familyIDs.err = errBoom
+		}, errBoom},
+		{"falha ao gerar o refresh", func(_ *application.AuthorizationCodeInput, d *authorizeDeps, r *redeemDeps) {
+			withRefresh(d)
+			r.tokens.err = errBoom
+		}, errBoom},
+		{"falha ao gravar a família", func(_ *application.AuthorizationCodeInput, d *authorizeDeps, r *redeemDeps) {
+			withRefresh(d)
+			r.refresh.err = errBoom
+		}, errBoom},
 	}
 	for _, tt := range tests {
 		d, r := withCode(t), newRedeemDeps(t)

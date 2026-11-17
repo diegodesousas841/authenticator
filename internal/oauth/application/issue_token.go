@@ -29,6 +29,9 @@ type TokenOutput struct {
 	// Scope são as permissões que o token leva, que podem ser menos que as
 	// pedidas.
 	Scope string
+	// RefreshToken é o refresh que acompanha o token do usuário, ou "" se não
+	// há.
+	RefreshToken string
 }
 
 // ClientCredentialsDeps são as portas do IssueClientCredentialsToken.

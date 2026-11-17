@@ -25,18 +25,28 @@ type UseCases struct {
 	ResolveIssuer UseCase[application.ResolveIssuerInput, application.ResolveIssuerOutput]
 	// IssueClientCredentialsToken atende o /token com client_credentials.
 	IssueClientCredentialsToken UseCase[application.ClientCredentialsInput, application.TokenOutput]
+	// Authorize e Resume atendem o /authorize e a volta do navegador.
+	Authorize UseCase[application.AuthorizeInput, application.AuthorizeOutput]
+	Resume    UseCase[application.ResumeInput, application.AuthorizeOutput]
 }
 
 // Handlers atende as rotas de AdminRoutes e de IssuerRoutes.
 type Handlers struct {
 	respond *httpserver.Responder
+	// browser responde os erros das rotas que o navegador visita, em que um
+	// client desconhecido é 400, não o 401 do /token.
+	browser *httpserver.Responder
 	uc      UseCases
 }
 
 // NewHandlers monta os handlers. logger registra os erros internos, que não
 // vão para o cliente.
 func NewHandlers(logger *slog.Logger, uc UseCases) *Handlers {
-	return &Handlers{respond: httpserver.NewResponder(logger, "oauth", errorStatuses...), uc: uc}
+	return &Handlers{
+		respond: httpserver.NewResponder(logger, "oauth", errorStatuses...),
+		browser: httpserver.NewResponder(logger, "oauth", browserErrorStatuses...),
+		uc:      uc,
+	}
 }
 
 // RotateKey atende POST /, sem corpo: 201 com a chave nova, que só assina

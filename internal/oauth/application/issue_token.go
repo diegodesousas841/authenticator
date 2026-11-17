@@ -32,6 +32,8 @@ type TokenOutput struct {
 	// RefreshToken é o refresh que acompanha o token do usuário, ou "" se não
 	// há.
 	RefreshToken string
+	// IDToken é o id_token de um token com openid, ou "" se não há.
+	IDToken string
 }
 
 // ClientCredentialsDeps são as portas do IssueClientCredentialsToken.

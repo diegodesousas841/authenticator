@@ -21,6 +21,7 @@ type refreshFixture struct {
 	keys        *fakeKeys
 	signer      *fakeSigner
 	tokens      *fakeOpaqueTokens
+	idSigner    *fakeIDSigner
 	clock       *fakeClock
 	family      domain.RefreshFamily
 }
@@ -42,7 +43,7 @@ func newRefreshFixture(t *testing.T) *refreshFixture {
 	f := &refreshFixture{
 		refresh: newFakeRefresh(), directory: newFakeDirectory(), permissions: &fakeUserPermissions{held: []string{"invoices:read"}},
 		clients: newFakeClients(), keys: newFakeKeys(storedKey(t, keyOne, fixedTime.Add(-time.Hour))), signer: &fakeSigner{},
-		tokens: &fakeOpaqueTokens{next: refreshBase}, clock: &fakeClock{now: fixedTime.Add(time.Hour)},
+		tokens: &fakeOpaqueTokens{next: refreshBase}, idSigner: &fakeIDSigner{}, clock: &fakeClock{now: fixedTime.Add(time.Hour)},
 	}
 	f.directory.client.GrantTypes = []string{"authorization_code", "refresh_token"}
 	f.family = domain.RefreshFamily{
@@ -63,7 +64,8 @@ func (f *refreshFixture) useCase(t *testing.T) *application.RefreshAccessToken {
 	}
 	return application.NewRefreshAccessToken(application.RefreshTokenDeps{
 		Tenants: fakeTenants{}, Clients: f.clients, Directory: f.directory, Refresh: f.refresh, Permissions: f.permissions,
-		Keys: f.keys, IDs: fakeTokenIDs{}, Opener: fakeOpener{}, Signer: f.signer, Tokens: f.tokens, Clock: f.clock, IssuerBase: base,
+		Keys: f.keys, IDs: fakeTokenIDs{}, Opener: fakeOpener{}, Signer: f.signer, IDSigner: f.idSigner, Tokens: f.tokens,
+		Clock: f.clock, IssuerBase: base,
 	})
 }
 

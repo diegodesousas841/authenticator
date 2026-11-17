@@ -37,6 +37,7 @@ type AuthorizationCodeDeps struct {
 	IDs        TokenIDGenerator
 	Opener     KeyOpener
 	Signer     Signer
+	IDSigner   IDTokenSigner
 	Clock      Clock
 	IssuerBase domain.IssuerBase
 	// Families, FamilyIDs e Tokens abrem a família de refresh do client que
@@ -57,8 +58,8 @@ func NewRedeemAuthorizationCode(deps AuthorizationCodeDeps) *RedeemAuthorization
 }
 
 // Execute identifica o client, resgata o código, confere o redirect_uri e o
-// PKCE, assina o token com a chave ativa e, se o client tem o grant
-// refresh_token, abre a família de refresh. O código é consumido antes das
+// PKCE, assina o token com a chave ativa, assina o id_token se o código tem
+// openid e, se o client tem o grant refresh_token, abre a família de refresh. O código é consumido antes das
 // conferências: uma tentativa errada também o gasta. Devolve
 // ErrTenantNotFound, ErrInvalidClient, domain.ErrUnauthorizedClient,
 // domain.ErrInvalidGrant ou ErrSigningKeyNotFound, embrulhados.
@@ -93,14 +94,22 @@ func (uc *RedeemAuthorizationCode) Execute(ctx context.Context, in Authorization
 	if err != nil {
 		return TokenOutput{}, fmt.Errorf("gerando jti no tenant %s: %w", tenant.ID, err)
 	}
-	token, err := domain.NewAuthorizationCodeToken(id, uc.deps.IssuerBase.ForTenant(tenant.Slug), code, now)
+	issuer := uc.deps.IssuerBase.ForTenant(tenant.Slug)
+	token, err := domain.NewAuthorizationCodeToken(id, issuer, code, now)
 	if err != nil {
 		return TokenOutput{}, fmt.Errorf("emitindo token a %s: %w", code.UserID, err)
 	}
-	signer := tokenSigner{keys: uc.deps.Keys, opener: uc.deps.Opener, signer: uc.deps.Signer}
+	signer := tokenSigner{keys: uc.deps.Keys, opener: uc.deps.Opener, signer: uc.deps.Signer, ids: uc.deps.IDSigner}
 	signed, err := signer.sign(ctx, tenant.ID, token, now)
 	if err != nil {
 		return TokenOutput{}, err
+	}
+	var idToken string
+	if code.Scope.HasOpenID() {
+		login := domain.NewIDToken(issuer, code.UserID, code.ClientID, code.AuthTime, code.Nonce, now)
+		if idToken, err = signer.signIDToken(ctx, tenant.ID, login, now); err != nil {
+			return TokenOutput{}, err
+		}
 	}
 	refresh := refreshIssuer{families: uc.deps.Families, ids: uc.deps.FamilyIDs, tokens: uc.deps.Tokens}
 	refreshToken, err := refresh.open(ctx, grants, code, now)
@@ -108,6 +117,7 @@ func (uc *RedeemAuthorizationCode) Execute(ctx context.Context, in Authorization
 		return TokenOutput{}, err
 	}
 	return TokenOutput{
-		AccessToken: signed, TokenType: TokenTypeBearer, ExpiresIn: token.ExpiresIn(), Scope: token.Scope.String(), RefreshToken: refreshToken,
+		AccessToken: signed, TokenType: TokenTypeBearer, ExpiresIn: token.ExpiresIn(), Scope: token.Scope.String(),
+		RefreshToken: refreshToken, IDToken: idToken,
 	}, nil
 }

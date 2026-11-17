@@ -101,3 +101,9 @@ type Signer interface {
 	// Sign devolve token como JWT compacto, assinado com key.
 	Sign(token domain.AccessToken, key SignerKey) (string, error)
 }
+
+// IDTokenSigner assina id_tokens (veja ADR 0007).
+type IDTokenSigner interface {
+	// SignIDToken devolve token como JWT compacto, assinado com key.
+	SignIDToken(token domain.IDToken, key SignerKey) (string, error)
+}

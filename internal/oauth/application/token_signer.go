@@ -14,6 +14,8 @@ type tokenSigner struct {
 	keys   KeySource
 	opener KeyOpener
 	signer Signer
+	// ids assina os id_tokens, só nos grants do usuário.
+	ids IDTokenSigner
 }
 
 // sign assina token com a chave que assina em now no tenant.
@@ -22,6 +24,17 @@ func (s tokenSigner) sign(ctx context.Context, tenantID domain.TenantID, token d
 		signed, err := s.signer.Sign(token, key)
 		if err != nil {
 			return "", fmt.Errorf("assinando token com a chave %s: %w", key.ID, err)
+		}
+		return signed, nil
+	})
+}
+
+// signIDToken assina o id_token com a chave que assina em now no tenant.
+func (s tokenSigner) signIDToken(ctx context.Context, tenantID domain.TenantID, token domain.IDToken, now time.Time) (string, error) {
+	return s.withActiveKey(ctx, tenantID, now, func(key SignerKey) (string, error) {
+		signed, err := s.ids.SignIDToken(token, key)
+		if err != nil {
+			return "", fmt.Errorf("assinando id_token com a chave %s: %w", key.ID, err)
 		}
 		return signed, nil
 	})

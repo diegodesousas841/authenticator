@@ -49,7 +49,12 @@ type discoveryResponse struct {
 	RevocationAuthMethodsSupported    []string `json:"revocation_endpoint_auth_methods_supported"`
 	IntrospectionEndpoint             string   `json:"introspection_endpoint"`
 	IntrospectionAuthMethodsSupported []string `json:"introspection_endpoint_auth_methods_supported"`
-	CodeChallengeMethodsSupported     []string `json:"code_challenge_methods_supported"`
+	// Os campos do OIDC Discovery que o OIDC Core exige.
+	ScopesSupported                  []string `json:"scopes_supported"`
+	SubjectTypesSupported            []string `json:"subject_types_supported"`
+	IDTokenSigningAlgValuesSupported []string `json:"id_token_signing_alg_values_supported"`
+	ClaimsSupported                  []string `json:"claims_supported"`
+	CodeChallengeMethodsSupported    []string `json:"code_challenge_methods_supported"`
 	// AuthorizationResponseISSParameter anuncia o iss na volta ao client (RFC
 	// 9207).
 	AuthorizationResponseISSParameter bool `json:"authorization_response_iss_parameter_supported"`
@@ -64,6 +69,8 @@ type tokenResponse struct {
 	// RefreshToken só vem no token do usuário de um client com o grant
 	// refresh_token.
 	RefreshToken string `json:"refresh_token,omitempty"`
+	// IDToken só vem num token com openid.
+	IDToken string `json:"id_token,omitempty"`
 }
 
 func toTokenResponse(out application.TokenOutput) tokenResponse {
@@ -73,6 +80,7 @@ func toTokenResponse(out application.TokenOutput) tokenResponse {
 		ExpiresIn:    int64(out.ExpiresIn.Seconds()),
 		Scope:        out.Scope,
 		RefreshToken: out.RefreshToken,
+		IDToken:      out.IDToken,
 	}
 }
 

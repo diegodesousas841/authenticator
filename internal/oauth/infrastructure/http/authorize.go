@@ -44,6 +44,7 @@ func (h *Handlers) Authorize(w http.ResponseWriter, r *http.Request) {
 		CodeChallenge:       query.Get("code_challenge"),
 		CodeChallengeMethod: query.Get("code_challenge_method"),
 		Resources:           query[resourceParam],
+		Nonce:               query.Get("nonce"),
 		Session:             cookieValue(r, sessionCookie),
 	})
 	if err != nil {

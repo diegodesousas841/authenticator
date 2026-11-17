@@ -21,7 +21,7 @@ import (
 const (
 	authorizeQuery = "/t/acme/authorize?response_type=code&client_id=spa&redirect_uri=https%3A%2F%2Fapp.acme.com%2Fcb" +
 		"&scope=invoices%3Aread&state=xyz&code_challenge=abc&code_challenge_method=S256" +
-		"&resource=https%3A%2F%2Fbilling.acme.com&resource=https%3A%2F%2Fpayments.acme.com"
+		"&resource=https%3A%2F%2Fbilling.acme.com&resource=https%3A%2F%2Fpayments.acme.com&nonce=n-0S6"
 	loginPage = "https://login.acme.com/login?login_challenge=c&tenant=acme"
 )
 
@@ -87,7 +87,7 @@ func TestAuthorizeRedirectsAndSetsTheRequestCookie(t *testing.T) {
 	want := application.AuthorizeInput{
 		Slug: "acme", ResponseType: "code", ClientID: "spa", RedirectURI: "https://app.acme.com/cb", Scope: "invoices:read",
 		State: "xyz", CodeChallenge: "abc", CodeChallengeMethod: "S256",
-		Resources: []string{"https://billing.acme.com", "https://payments.acme.com"}, Session: "sessao",
+		Resources: []string{"https://billing.acme.com", "https://payments.acme.com"}, Nonce: "n-0S6", Session: "sessao",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("pedido = %+v\nquer %+v", got, want)

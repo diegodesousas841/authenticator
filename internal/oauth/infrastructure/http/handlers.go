@@ -38,6 +38,9 @@ type UseCases struct {
 	Interaction Interactions
 }
 
+// claimsSupported são os claims do id_token e do /userinfo.
+var claimsSupported = []string{"iss", "sub", "aud", "exp", "iat", "auth_time", "nonce", "name", "updated_at", "email", "email_verified"}
+
 // Handlers atende as rotas de AdminRoutes e de IssuerRoutes.
 type Handlers struct {
 	respond *httpserver.Responder
@@ -121,6 +124,10 @@ func (h *Handlers) Discovery(w http.ResponseWriter, r *http.Request) {
 		RevocationAuthMethodsSupported:    tokenAuthMethods,
 		IntrospectionEndpoint:             out.Issuer + introspectPath,
 		IntrospectionAuthMethodsSupported: introspectAuthMethods,
+		ScopesSupported:                   []string{domain.ScopeOpenID, "profile", "email"},
+		SubjectTypesSupported:             []string{"public"},
+		IDTokenSigningAlgValuesSupported:  []string{string(domain.AlgorithmRS256)},
+		ClaimsSupported:                   claimsSupported,
 		CodeChallengeMethodsSupported:     []string{"S256"},
 		AuthorizationResponseISSParameter: true,
 	})

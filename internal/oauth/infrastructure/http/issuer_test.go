@@ -72,6 +72,9 @@ func TestDiscoveryAnnouncesTheIssuerAndItsEndpoints(t *testing.T) {
 		`"revocation_endpoint_auth_methods_supported":["client_secret_basic","client_secret_post","none"],`+
 		`"introspection_endpoint":"`+issuer+`/introspect",`+
 		`"introspection_endpoint_auth_methods_supported":["client_secret_basic","client_secret_post"],`+
+		`"scopes_supported":["openid","profile","email"],"subject_types_supported":["public"],`+
+		`"id_token_signing_alg_values_supported":["RS256"],`+
+		`"claims_supported":["iss","sub","aud","exp","iat","auth_time","nonce","name","updated_at","email","email_verified"],`+
 		`"code_challenge_methods_supported":["S256"],"authorization_response_iss_parameter_supported":true}`)
 	if got.Slug != "acme" {
 		t.Errorf("Slug = %q, quer acme", got.Slug)

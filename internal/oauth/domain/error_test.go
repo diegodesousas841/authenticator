@@ -18,6 +18,11 @@ func TestErrorsExposeTheirCode(t *testing.T) {
 		{domain.ErrInvalidTenantID, "invalid_tenant_id"},
 		{domain.ErrInvalidKeyID, "invalid_key_id"},
 		{domain.ErrKeyRotationPending, "key_rotation_pending"},
+		{domain.ErrInvalidRequest, "invalid_request"},
+		{domain.ErrUnsupportedGrantType, "unsupported_grant_type"},
+		{domain.ErrUnauthorizedClient, "unauthorized_client"},
+		{domain.ErrInvalidScope, "invalid_scope"},
+		{domain.ErrInvalidTarget, "invalid_target"},
 	}
 	for _, tt := range tests {
 		var coded interface{ Code() string }

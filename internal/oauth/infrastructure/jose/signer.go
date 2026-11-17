@@ -13,9 +13,15 @@ import (
 	"github.com/diegodesousas841/authenticator/internal/oauth/domain"
 )
 
-// accessTokenType é o typ do cabeçalho de um access token em JWT (RFC 9068),
-// que impede que ele seja aceito como outro tipo de JWT, como um id_token.
-const accessTokenType = "at+jwt"
+const (
+	// accessTokenType é o typ do cabeçalho de um access token em JWT (RFC
+	// 9068), que impede que ele seja aceito como outro tipo de JWT, como um
+	// id_token.
+	accessTokenType = "at+jwt"
+	// idTokenType é o typ do id_token, o JWT comum que as bibliotecas de OIDC
+	// esperam.
+	idTokenType = "JWT"
+)
 
 // errNotRSAKey indica uma chave privada PKCS#8 de outro tipo que não RSA.
 var errNotRSAKey = errors.New("a chave privada não é RSA")
@@ -32,7 +38,18 @@ type claims struct {
 	ID        string `json:"jti"`
 }
 
-// Signer implementa application.Signer.
+// idClaims são os claims do id_token (OIDC Core, seção 2).
+type idClaims struct {
+	Issuer    string `json:"iss"`
+	Subject   string `json:"sub"`
+	Audience  string `json:"aud"`
+	ExpiresAt int64  `json:"exp"`
+	IssuedAt  int64  `json:"iat"`
+	AuthTime  int64  `json:"auth_time"`
+	Nonce     string `json:"nonce,omitempty"`
+}
+
+// Signer implementa application.Signer e application.IDTokenSigner.
 type Signer struct{}
 
 // NewSigner monta o Signer.
@@ -44,6 +61,20 @@ func NewSigner() Signer {
 // Generator produz, e põe o kid no cabeçalho para que quem valida ache a
 // chave no JWKS. Os erros nunca citam a chave.
 func (Signer) Sign(token domain.AccessToken, key application.SignerKey) (string, error) {
+	return signJWT(toClaims(token), accessTokenType, key)
+}
+
+// SignIDToken assina token em RS256 como Sign, mas com o typ JWT.
+func (Signer) SignIDToken(token domain.IDToken, key application.SignerKey) (string, error) {
+	return signJWT(idClaims{
+		Issuer: token.Issuer.String(), Subject: token.Subject, Audience: token.Audience, ExpiresAt: token.ExpiresAt.Unix(),
+		IssuedAt: token.IssuedAt.Unix(), AuthTime: token.AuthTime.Unix(), Nonce: token.Nonce.String(),
+	}, idTokenType, key)
+}
+
+// signJWT assina claims em RS256 com o typ dado e o kid de key. Os erros nunca
+// citam a chave.
+func signJWT(claims any, typ string, key application.SignerKey) (string, error) {
 	if key.Algorithm != domain.AlgorithmRS256 {
 		return "", fmt.Errorf("assinando com a chave %s: algoritmo sem suporte %q", key.ID, key.Algorithm)
 	}
@@ -53,22 +84,22 @@ func (Signer) Sign(token domain.AccessToken, key application.SignerKey) (string,
 	}
 	signer, err := gojose.NewSigner(
 		gojose.SigningKey{Algorithm: gojose.RS256, Key: gojose.JSONWebKey{Key: private, KeyID: key.ID.String()}},
-		(&gojose.SignerOptions{}).WithType(accessTokenType),
+		(&gojose.SignerOptions{}).WithType(gojose.ContentType(typ)),
 	)
 	if err != nil {
 		return "", fmt.Errorf("preparando a assinatura com a chave %s: %w", key.ID, err)
 	}
-	payload, err := json.Marshal(toClaims(token))
+	payload, err := json.Marshal(claims)
 	if err != nil {
-		return "", fmt.Errorf("codificando os claims do token %s: %w", token.ID, err)
+		return "", fmt.Errorf("codificando os claims com a chave %s: %w", key.ID, err)
 	}
 	jws, err := signer.Sign(payload)
 	if err != nil {
-		return "", fmt.Errorf("assinando o token %s: %w", token.ID, err)
+		return "", fmt.Errorf("assinando com a chave %s: %w", key.ID, err)
 	}
 	compact, err := jws.CompactSerialize()
 	if err != nil {
-		return "", fmt.Errorf("serializando o token %s: %w", token.ID, err)
+		return "", fmt.Errorf("serializando o JWT da chave %s: %w", key.ID, err)
 	}
 	return compact, nil
 }

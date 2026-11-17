@@ -136,17 +136,10 @@ func (uc *IntrospectToken) refresh(
 // accessToken descreve o access token raw, ativo se uma chave publicada o
 // assinou para o issuer do tenant e ele não venceu.
 func (uc *IntrospectToken) accessToken(ctx context.Context, tenantID domain.TenantID, issuer domain.Issuer, raw string, now time.Time) (IntrospectTokenOutput, error) {
-	keys, err := uc.deps.Keys.Keys(ctx, tenantID)
-	if err != nil {
-		return IntrospectTokenOutput{}, fmt.Errorf("lendo as chaves do tenant %s: %w", tenantID, err)
-	}
-	var public []domain.PublicKey
-	for _, key := range domain.NewKeyRing(keys).Published(now, uc.deps.Policy) {
-		public = append(public, key.PublicKey)
-	}
-	claims, err := uc.deps.Verifier.Verify(raw, public)
-	if err != nil || claims.Issuer != issuer.String() || !now.Before(claims.ExpiresAt) {
-		return IntrospectTokenOutput{}, nil //nolint:nilerr // um token que não confere está só inativo (RFC 7662).
+	verifier := accessTokenVerifier{keys: uc.deps.Keys, verifier: uc.deps.Verifier, policy: uc.deps.Policy}
+	claims, active, err := verifier.verify(ctx, tenantID, issuer, raw, now)
+	if err != nil || !active {
+		return IntrospectTokenOutput{}, err
 	}
 	return IntrospectTokenOutput{
 		Active: true, TokenType: TokenTypeBearer, Scope: claims.Scope, ClientID: claims.ClientID, Subject: claims.Subject,

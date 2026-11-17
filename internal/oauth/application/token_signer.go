@@ -16,10 +16,23 @@ type tokenSigner struct {
 	signer Signer
 }
 
-// sign assina token com a chave que assina em now no tenant. A chave é
-// escolhida por now, não pelo iat, que é truncado no segundo e pode cair antes
-// da ativação da primeira chave.
+// sign assina token com a chave que assina em now no tenant.
 func (s tokenSigner) sign(ctx context.Context, tenantID domain.TenantID, token domain.AccessToken, now time.Time) (string, error) {
+	return s.withActiveKey(ctx, tenantID, now, func(key SignerKey) (string, error) {
+		signed, err := s.signer.Sign(token, key)
+		if err != nil {
+			return "", fmt.Errorf("assinando token com a chave %s: %w", key.ID, err)
+		}
+		return signed, nil
+	})
+}
+
+// withActiveKey decifra a chave que assina em now no tenant e a entrega a
+// sign. A chave é escolhida por now, não pelo iat, que é truncado no segundo e
+// pode cair antes da ativação da primeira chave.
+func (s tokenSigner) withActiveKey(
+	ctx context.Context, tenantID domain.TenantID, now time.Time, sign func(SignerKey) (string, error),
+) (string, error) {
 	keys, err := s.keys.Keys(ctx, tenantID)
 	if err != nil {
 		return "", fmt.Errorf("lendo as chaves do tenant %s: %w", tenantID, err)
@@ -32,9 +45,5 @@ func (s tokenSigner) sign(ctx context.Context, tenantID domain.TenantID, token d
 	if err != nil {
 		return "", fmt.Errorf("decifrando a chave %s do tenant %s: %w", key.ID, tenantID, err)
 	}
-	signed, err := s.signer.Sign(token, SignerKey{ID: key.ID, Algorithm: key.Algorithm, Private: private})
-	if err != nil {
-		return "", fmt.Errorf("assinando token com a chave %s: %w", key.ID, err)
-	}
-	return signed, nil
+	return sign(SignerKey{ID: key.ID, Algorithm: key.Algorithm, Private: private})
 }

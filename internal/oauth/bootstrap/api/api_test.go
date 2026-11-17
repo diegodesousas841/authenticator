@@ -99,7 +99,7 @@ func modules(t *testing.T) []httpserver.Module {
 	if err != nil {
 		t.Fatalf("LoadConfig: %v", err)
 	}
-	return api.Modules(app.Deps{Logger: slog.New(slog.DiscardHandler)}, cfg, nil)
+	return api.Modules(app.Deps{Logger: slog.New(slog.DiscardHandler)}, cfg, api.Contexts{})
 }
 
 func TestModulesMountAdminAndIssuerRoutes(t *testing.T) {

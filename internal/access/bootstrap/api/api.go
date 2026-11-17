@@ -22,8 +22,8 @@ type Subjects struct {
 }
 
 // Module devolve as rotas de administração de permissões, prontas para o
-// cmd/api montar. O cálculo das permissões efetivas não entra aqui: quem o usa
-// é o /token, que ainda não existe.
+// cmd/api montar. O cálculo das permissões efetivas não entra aqui: o cmd/api o
+// entrega ao /token de oauth com PermissionResolver.
 func Module(d app.Deps, s Subjects) httpserver.Module {
 	apis := accesspg.NewAPIs(d.DB)
 	roles := accesspg.NewRoles(d.DB)
@@ -50,4 +50,10 @@ func Module(d app.Deps, s Subjects) httpserver.Module {
 // cmd/api entregar ao contexto client.
 func PermissionChecker(d app.Deps) *application.CheckPermissions {
 	return application.NewCheckPermissions(accesspg.NewAPIs(d.DB))
+}
+
+// PermissionResolver devolve o caso de uso que calcula as permissões efetivas
+// de um token, para o cmd/api entregar ao /token do contexto oauth.
+func PermissionResolver(d app.Deps) *application.ResolvePermissions {
+	return application.NewResolvePermissions(accesspg.NewAPIs(d.DB), accesspg.NewAssignments(d.DB))
 }

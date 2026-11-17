@@ -17,8 +17,8 @@ import (
 
 // Module devolve as rotas de administração de clients, prontas para o cmd/api
 // montar. permissions confere os scopes no contexto access, e o cmd/api o obtém
-// do bootstrap dele. A autenticação de clients não entra aqui: quem a usa é o
-// /token, que ainda não existe.
+// do bootstrap dele. A autenticação de clients não entra aqui: o cmd/api a
+// entrega ao /token de oauth com ClientAuthenticator.
 func Module(d app.Deps, permissions access.PermissionChecker) httpserver.Module {
 	clients := clientpg.NewClients(d.DB)
 	scopes := access.NewChecker(permissions)
@@ -37,4 +37,10 @@ func Module(d app.Deps, permissions access.PermissionChecker) httpserver.Module 
 // a outros contextos.
 func ClientFinder(d app.Deps) *application.GetClient {
 	return application.NewGetClient(clientpg.NewClients(d.DB))
+}
+
+// ClientAuthenticator devolve o caso de uso que confere client_id e segredo,
+// para o cmd/api entregar ao /token do contexto oauth.
+func ClientAuthenticator(d app.Deps) *application.AuthenticateClient {
+	return application.NewAuthenticateClient(clientpg.NewClients(d.DB), secret.Hasher{}, clock.System{})
 }

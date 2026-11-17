@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -210,6 +211,7 @@ func TestModulesServeOAuthRoutes(t *testing.T) {
 		httptest.NewRequest(http.MethodGet, "/admin/tenants/acme/keys", http.NoBody),
 		httptest.NewRequest(http.MethodGet, "/t/A/jwks.json", http.NoBody),
 		httptest.NewRequest(http.MethodGet, "/t/A/.well-known/openid-configuration", http.NoBody),
+		tokenRequest(),
 	} {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -217,4 +219,14 @@ func TestModulesServeOAuthRoutes(t *testing.T) {
 			t.Errorf("%s %s = %d %s, quer 404 tenant_not_found", req.Method, req.URL, rec.Code, rec.Body)
 		}
 	}
+}
+
+// tokenRequest é um pedido de client_credentials bem formado ao issuer do slug
+// inválido A, para chegar ao caso de uso.
+func tokenRequest() *http.Request {
+	form := url.Values{"grant_type": {"client_credentials"}, "resource": {"https://billing.acme.com"}}
+	req := httptest.NewRequest(http.MethodPost, "/t/A/token", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetBasicAuth("portal", "segredo")
+	return req
 }

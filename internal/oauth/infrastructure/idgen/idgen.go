@@ -2,6 +2,9 @@
 package idgen
 
 import (
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
 	"fmt"
 	"uuid"
 
@@ -28,4 +31,33 @@ func (IDs) NewTokenID() (domain.TokenID, error) {
 		return domain.TokenID{}, fmt.Errorf("gerando jti: %w", err)
 	}
 	return id, nil
+}
+
+// NewRequestID devolve um ID novo de pedido de autorização.
+func (IDs) NewRequestID() (domain.RequestID, error) {
+	id, err := domain.ParseRequestID(uuid.NewV7().String())
+	if err != nil {
+		return domain.RequestID{}, fmt.Errorf("gerando ID de pedido: %w", err)
+	}
+	return id, nil
+}
+
+// opaqueTokenBytes são os 256 bits aleatórios de um token opaco (veja ADR
+// 0010).
+const opaqueTokenBytes = 32
+
+// Tokens implementa application.OpaqueTokenGenerator com crypto/rand.
+type Tokens struct{}
+
+// NewOpaqueToken devolve 256 bits aleatórios em BASE64URL sem preenchimento.
+func (Tokens) NewOpaqueToken() (domain.OpaqueToken, error) {
+	raw := make([]byte, opaqueTokenBytes)
+	if _, err := rand.Read(raw); err != nil {
+		return domain.OpaqueToken{}, fmt.Errorf("gerando token opaco: %w", err)
+	}
+	token, ok := domain.ParseOpaqueToken(base64.RawURLEncoding.EncodeToString(raw))
+	if !ok {
+		return domain.OpaqueToken{}, errors.New("token opaco gerado fora do formato")
+	}
+	return token, nil
 }

@@ -40,3 +40,32 @@ func TestNewTokenIDGeneratesDistinctIDs(t *testing.T) {
 		t.Errorf("NewTokenID repetiu o jti %s", first)
 	}
 }
+
+func TestNewRequestIDGeneratesDistinctIDs(t *testing.T) {
+	t.Parallel()
+
+	first, err := idgen.IDs{}.NewRequestID()
+	if err != nil {
+		t.Fatalf("NewRequestID: %v", err)
+	}
+	second, err := idgen.IDs{}.NewRequestID()
+	if err != nil || first == second {
+		t.Errorf("NewRequestID = %s e %s, %v; quer IDs distintos", first, second, err)
+	}
+}
+
+func TestNewOpaqueTokenGeneratesDistinctTokens(t *testing.T) {
+	t.Parallel()
+
+	seen := map[string]bool{}
+	for range 100 {
+		token, err := idgen.Tokens{}.NewOpaqueToken()
+		if err != nil {
+			t.Fatalf("NewOpaqueToken: %v", err)
+		}
+		if seen[token.Reveal()] {
+			t.Fatalf("NewOpaqueToken repetiu %s", token)
+		}
+		seen[token.Reveal()] = true
+	}
+}

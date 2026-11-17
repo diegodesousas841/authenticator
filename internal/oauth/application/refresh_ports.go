@@ -47,3 +47,18 @@ func (r refreshIssuer) open(ctx context.Context, grants []string, code domain.Au
 	}
 	return token.Reveal(), nil
 }
+
+// RefreshStore lê, gira e revoga refresh tokens.
+type RefreshStore interface {
+	// Find devolve o refresh de hash hash e a família dele. Devolve
+	// domain.ErrInvalidGrant se ele não existe ou a família foi revogada.
+	Find(ctx context.Context, tenantID domain.TenantID, hash domain.TokenHash) (domain.RefreshFamily, domain.RefreshToken, error)
+	// Rotate marca o refresh used como usado e grava next na mesma família,
+	// numa só transação. Se used já estava usado, como numa troca
+	// concorrente, não grava next e devolve domain.ErrInvalidGrant com
+	// domain.ErrRefreshTokenReused.
+	Rotate(ctx context.Context, tenantID domain.TenantID, used domain.TokenHash, next domain.RefreshToken) error
+	// Revoke apaga a família e todos os refresh dela. Uma família que não
+	// existe não é erro.
+	Revoke(ctx context.Context, tenantID domain.TenantID, id domain.FamilyID) error
+}

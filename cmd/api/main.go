@@ -75,7 +75,7 @@ func run(logger *slog.Logger, getenv func(string) string) error {
 	}
 	defer pool.Close()
 
-	mods, err := modules(app.Deps{Logger: logger, DB: pool}, cfg)
+	mods, err := modules(ctx, app.Deps{Logger: logger, DB: pool}, cfg)
 	if err != nil {
 		return err
 	}
@@ -120,21 +120,27 @@ func loadConfig(getenv func(string) string) (config, error) {
 
 // modules monta um módulo por contexto servido pelo cmd/api, cada um pelo seu
 // bootstrap. Um contexto novo é um import e uma linha aqui.
-func modules(deps app.Deps, cfg config) ([]httpserver.Module, error) {
-	users, err := identityapi.Module(deps, cfg.Identity)
+func modules(ctx context.Context, deps app.Deps, cfg config) ([]httpserver.Module, error) {
+	identity, err := identityapi.New(deps, cfg.Identity)
+	if err != nil {
+		return nil, err
+	}
+	users, err := identity.UserAuthenticator(ctx)
 	if err != nil {
 		return nil, err
 	}
 	mods := []httpserver.Module{
 		tenantapi.Module(deps),
-		users,
+		identity.Module(),
 		clientapi.Module(deps, accessapi.PermissionChecker(deps)),
 		accessapi.Module(deps, accessapi.Subjects{Users: identityapi.UserFinder(deps), Clients: clientapi.ClientFinder(deps)}),
 	}
 	return append(mods, oauthapi.Modules(deps, cfg.OAuth, oauthapi.Contexts{
-		Tenants:     tenantapi.SlugResolver(deps),
-		Clients:     clientapi.ClientAuthenticator(deps),
-		Permissions: accessapi.PermissionResolver(deps),
+		Tenants:      tenantapi.SlugResolver(deps),
+		Clients:      clientapi.ClientAuthenticator(deps),
+		Permissions:  accessapi.PermissionResolver(deps),
+		ClientLookup: clientapi.ClientFinder(deps),
+		Users:        users,
 	})...), nil
 }
 

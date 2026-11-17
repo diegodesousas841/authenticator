@@ -8,6 +8,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
+	"net/url"
+	"slices"
 	"time"
 
 	"github.com/diegodesousas841/authenticator/internal/oauth/application"
@@ -16,6 +19,7 @@ import (
 	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/aesgcm"
 	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/client"
 	oauthhttp "github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/http"
+	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/identity"
 	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/idgen"
 	"github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/jose"
 	oauthpg "github.com/diegodesousas841/authenticator/internal/oauth/infrastructure/postgres"
@@ -46,7 +50,10 @@ type Config struct {
 	Sealer          aesgcm.Sealer
 	ActivationDelay time.Duration
 	RetentionPeriod time.Duration
-	policy          domain.RotationPolicy
+	// Frontend são as páginas de login e consentimento do frontend externo
+	// (veja ADR 0010).
+	Frontend application.FrontendURLs
+	policy   domain.RotationPolicy
 }
 
 // LoadConfig lê a configuração das variáveis de ambiente:
@@ -56,7 +63,9 @@ type Config struct {
 //   - SIGNING_KEY_ACTIVATION_DELAY, padrão DefaultActivationDelay, maior que
 //     o cache do JWKS;
 //   - SIGNING_KEY_RETENTION, padrão DefaultRetentionPeriod, de pelo menos a
-//     vida de um token.
+//     vida de um token;
+//   - LOGIN_UI_URL e CONSENT_UI_URL, obrigatórias: as páginas do frontend,
+//     https, ou http só no loopback.
 func LoadConfig(getenv func(string) string) (Config, error) {
 	base, err := domain.ParseIssuerBase(getenv("ISSUER_BASE_URL"))
 	if err != nil {
@@ -83,7 +92,43 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	if cfg.policy, err = domain.NewRotationPolicy(cfg.ActivationDelay, cfg.RetentionPeriod); err != nil {
 		return Config{}, fmt.Errorf("SIGNING_KEY_RETENTION inválido: %w", err)
 	}
+	if cfg.Frontend.Login, err = parseFrontendURL("LOGIN_UI_URL", getenv("LOGIN_UI_URL")); err != nil {
+		return Config{}, err
+	}
+	if cfg.Frontend.Consent, err = parseFrontendURL("CONSENT_UI_URL", getenv("CONSENT_UI_URL")); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// parseFrontendURL valida a página do frontend da variável name: uma URL
+// absoluta sem fragmento, em https, ou em http só no loopback, como o issuer.
+func parseFrontendURL(name, raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
+	if raw == "" || err != nil || u.Host == "" || u.User != nil || u.Fragment != "" {
+		return nil, fmt.Errorf("%s precisa ser uma URL absoluta sem usuário nem fragmento: %q", name, raw)
+	}
+	if u.Scheme != "https" && (u.Scheme != "http" || !isLoopback(u.Hostname())) {
+		return nil, fmt.Errorf("%s precisa usar https, ou http no loopback: %q", name, raw)
+	}
+	return u, nil
+}
+
+func isLoopback(host string) bool {
+	addr, err := netip.ParseAddr(host)
+	return host == "localhost" || (err == nil && addr.IsLoopback())
+}
+
+// frontendOrigins são as origens das páginas do frontend, as únicas que o CORS
+// da API dele libera.
+func frontendOrigins(frontend application.FrontendURLs) []string {
+	var origins []string
+	for _, page := range []*url.URL{frontend.Login, frontend.Consent} {
+		if origin := page.Scheme + "://" + page.Host; !slices.Contains(origins, origin) {
+			origins = append(origins, origin)
+		}
+	}
+	return origins
 }
 
 // loadSealer monta a cifra com a chave mestra. Os erros nunca citam a chave.
@@ -111,6 +156,11 @@ type Contexts struct {
 	Clients client.Authentication
 	// Permissions calcula as permissões efetivas de cada token.
 	Permissions access.PermissionResolution
+	// ClientLookup lê os clients no /authorize e identifica os public no
+	// /token.
+	ClientLookup client.Lookup
+	// Users confere o login do frontend.
+	Users identity.Authentication
 }
 
 // Modules devolve as rotas de administração das chaves e as rotas públicas do
@@ -120,6 +170,17 @@ func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 	resolver := tenant.NewResolver(c.Tenants)
 	now := clock.System{}
 	ids := idgen.IDs{}
+	directory := client.NewDirectory(c.ClientLookup)
+	permissions := access.NewResolver(c.Permissions)
+	requests := oauthpg.NewAuthorizationRequests(d.DB)
+	consents := oauthpg.NewConsents(d.DB)
+	sessions := oauthpg.NewLoginSessions(d.DB)
+	codes := oauthpg.NewAuthorizationCodes(d.DB)
+	tokens := idgen.Tokens{}
+	authorize := application.AuthorizeDeps{
+		Tenants: resolver, Clients: directory, Permissions: permissions, Requests: requests, Sessions: sessions,
+		Consents: consents, Codes: codes, Tokens: tokens, IDs: ids, Clock: now, IssuerBase: cfg.IssuerBase, Frontend: cfg.Frontend,
+	}
 	handlers := oauthhttp.NewHandlers(d.Logger, oauthhttp.UseCases{
 		RotateKey:     application.NewRotateKey(keys, ids, jose.NewGenerator(), cfg.Sealer, now, cfg.policy),
 		ListKeys:      application.NewListKeys(keys, now, cfg.policy),
@@ -128,7 +189,7 @@ func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 		IssueClientCredentialsToken: application.NewIssueClientCredentialsToken(application.ClientCredentialsDeps{
 			Tenants:     resolver,
 			Clients:     client.NewAuthenticator(c.Clients),
-			Permissions: access.NewResolver(c.Permissions),
+			Permissions: permissions,
 			Keys:        keys,
 			IDs:         ids,
 			Opener:      cfg.Sealer,
@@ -136,9 +197,19 @@ func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 			Clock:       now,
 			IssuerBase:  cfg.IssuerBase,
 		}),
+		Authorize: application.NewAuthorize(authorize),
+		Resume:    application.NewResume(application.ResumeDeps{Authorize: authorize, Requests: requests, Sessions: sessions, Consents: consents}),
+		Interaction: application.NewInteraction(application.InteractionDeps{
+			Tenants: resolver, Clients: directory, Requests: requests, Users: identity.NewAuthenticator(c.Users),
+			Tokens: tokens, Clock: now, IssuerBase: cfg.IssuerBase,
+		}),
+		RedeemAuthorizationCode: application.NewRedeemAuthorizationCode(application.AuthorizationCodeDeps{
+			Tenants: resolver, Clients: client.NewAuthenticator(c.Clients), Directory: directory, Codes: codes,
+			Keys: keys, IDs: ids, Opener: cfg.Sealer, Signer: jose.NewSigner(), Clock: now, IssuerBase: cfg.IssuerBase,
+		}),
 	})
 	return []httpserver.Module{
 		{Prefix: oauthhttp.AdminPrefix, Handler: oauthhttp.AdminRoutes(handlers)},
-		{Prefix: oauthhttp.IssuerPrefix, Handler: oauthhttp.IssuerRoutes(handlers)},
+		{Prefix: oauthhttp.IssuerPrefix, Handler: oauthhttp.IssuerRoutes(handlers, frontendOrigins(cfg.Frontend)...)},
 	}
 }

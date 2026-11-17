@@ -115,3 +115,15 @@ func deps() app.Deps {
 func env(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
+
+func TestUserAuthenticatorSharesTheHasher(t *testing.T) {
+	t.Parallel()
+
+	identity, err := api.New(deps(), api.Config{Hashing: argon2.DefaultParams, MaxConcurrentHashes: 1})
+	if err != nil {
+		t.Fatalf("New = %v", err)
+	}
+	if _, err := identity.UserAuthenticator(t.Context()); err != nil {
+		t.Errorf("UserAuthenticator = %v", err)
+	}
+}

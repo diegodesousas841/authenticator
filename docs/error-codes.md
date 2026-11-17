@@ -111,10 +111,36 @@ Rotas públicas de cada tenant, abaixo de `/t/<slug>`, como `/jwks.json` e `/.we
 | Código | Status | Quando acontece |
 |---|---|---|
 | `invalid_request` | 400 | o corpo não é `application/x-www-form-urlencoded`, falta o `grant_type`, um parâmetro além do `resource` se repete, ou o client usou o Basic e mandou o segredo, ou outro `client_id`, no corpo |
-| `unsupported_grant_type` | 400 | o `grant_type` não é `client_credentials` |
-| `invalid_client` | 401 | faltam as credenciais, o client não existe, é do tipo `public` ou o segredo está errado ou vencido. Com o Basic, a resposta traz `WWW-Authenticate` |
-| `unauthorized_client` | 400 | o client não tem o grant `client_credentials` |
+| `unsupported_grant_type` | 400 | o `grant_type` não é `client_credentials` nem `authorization_code` |
+| `invalid_client` | 401 | falta o `client_id`, o client não existe, o segredo está errado ou vencido, um `public` pediu `client_credentials` ou um `confidential` veio sem segredo. Com o Basic, a resposta traz `WWW-Authenticate` |
+| `unauthorized_client` | 400 | o client não tem o grant pedido |
+| `invalid_grant` | 400 | o código não existe, já foi usado, venceu, é de outro client ou de outro `redirect_uri`, ou o `code_verifier` não confere |
 | `invalid_target` | 400 | o `resource` falta, se repete, não é uma URI absoluta sem fragmento ou não é o audience de uma API do tenant |
 | `invalid_scope` | 400 | o `scope` foge da sintaxe do RFC 6749, ou o token não teria nenhuma permissão: os papéis do client não dão nada do que foi pedido, ou do padrão quando o `scope` falta |
 | `tenant_not_found` | 404 | o slug não é de um tenant ativo |
 | `signing_key_not_found` | 503 | o tenant ainda não tem chave que assine; crie a primeira com `POST /admin/tenants/{id}/keys` |
+
+## Autorização
+
+`GET /t/<slug>/authorize` e `GET /t/<slug>/authorize/resume`, que o navegador visita (veja a [ADR 0010](adr/0010-login-e-consentimento-em-frontend-externo.md)). Os erros abaixo respondem em JSON, sem redirecionar, porque não há um `redirect_uri` em que confiar. Os demais voltam ao `redirect_uri` do client como `?error=<código>&state=...&iss=...`: `invalid_request`, `unauthorized_client`, `unsupported_response_type`, `invalid_scope`, `invalid_target` e `access_denied`.
+
+| Código | Status | Quando acontece |
+|---|---|---|
+| `invalid_request` | 400 | um parâmetro além do `resource` se repete |
+| `invalid_client` | 400 | o `client_id` não é de um client do tenant |
+| `invalid_redirect_uri` | 400 | o `redirect_uri` falta ou não é um dos registrados no client |
+| `authorization_request_not_found` | 404 | o verificador da volta não existe, já foi usado ou veio sem o cookie do navegador que começou o pedido |
+| `authorization_request_expired` | 410 | o pedido passou de 10 minutos; o client precisa começar de novo |
+| `tenant_not_found` | 404 | o slug não é de um tenant ativo |
+
+## Login e consentimento
+
+API JSON do frontend em `/t/<slug>/login-requests/<desafio>` e `/t/<slug>/consent-requests/<desafio>`, com CORS só para as origens de `LOGIN_UI_URL` e `CONSENT_UI_URL`.
+
+| Código | Status | Quando acontece |
+|---|---|---|
+| `invalid_json` | 400 | o corpo não é o objeto esperado; no consentimento, falta o `accept` |
+| `invalid_credentials` | 401 | o e-mail ou a senha estão errados |
+| `authorization_request_not_found` | 404 | o desafio não existe, é de outro passo ou já foi usado |
+| `authorization_request_expired` | 410 | o pedido passou de 10 minutos |
+| `tenant_not_found` | 404 | o slug não é de um tenant ativo |

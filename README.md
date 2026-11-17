@@ -59,12 +59,14 @@ Dentro do container, duas URLs apontam para o banco, cada uma com um papel (veja
 | `DATABASE_URL` | `authenticator_app`, sem `SUPERUSER` nem `BYPASSRLS`: o Row-Level Security vale | `cmd/api` e os testes que conectam como a aplicação (`postgrestest.AppURL`) |
 | `MIGRATE_DATABASE_URL` | `app`, dono das tabelas | `cmd/migrate` e a criação dos bancos de teste (`postgrestest.URL`) |
 
-O `cmd/api` também exige duas variáveis do contexto oauth (veja a [ADR 0007](docs/adr/0007-perfil-oauth.md)). O `compose.yaml` traz valores que só servem para desenvolvimento:
+O `cmd/api` também exige quatro variáveis do contexto oauth (veja as ADRs [0007](docs/adr/0007-perfil-oauth.md) e [0010](docs/adr/0010-login-e-consentimento-em-frontend-externo.md)). O `compose.yaml` traz valores que só servem para desenvolvimento:
 
 | Variável | O que é |
 |---|---|
 | `ISSUER_BASE_URL` | URL pública do authenticator. O issuer de cada tenant é `<base>/t/<slug>`. Precisa ser https, ou http no loopback |
 | `KEY_ENCRYPTION_KEY` | chave mestra que cifra as chaves de assinatura, 32 bytes em base64. Perdê-la invalida todas as chaves |
+| `LOGIN_UI_URL` | página de login do frontend externo, que recebe `login_challenge` e `tenant` na query. Precisa ser https, ou http no loopback |
+| `CONSENT_UI_URL` | página de consentimento do frontend externo, que recebe `consent_challenge` e `tenant`. As origens das duas são as únicas que o CORS libera |
 
 Os prazos da rotação de chaves, `SIGNING_KEY_ACTIVATION_DELAY` e `SIGNING_KEY_RETENTION`, são opcionais. O [roadmap](docs/roadmap.md#decisões-tomadas) explica os dois.
 

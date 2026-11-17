@@ -4,6 +4,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"runtime"
@@ -72,20 +73,54 @@ func parseUint8(raw string) (uint8, error) {
 	return uint8(v), nil
 }
 
-// Module devolve as rotas de administração de usuários, prontas para o cmd/api
-// montar. Devolve erro se a configuração do hasher for recusada.
-func Module(d app.Deps, cfg Config) (httpserver.Module, error) {
+// Identity é o contexto identity montado para o cmd/api, com um só hasher de
+// senhas: o limite de hashes simultâneos, e com ele o pico de memória, vale
+// para o cadastro e para o login juntos.
+type Identity struct {
+	deps   app.Deps
+	hasher *argon2.Hasher
+}
+
+// New monta o contexto. Devolve erro se a configuração do hasher for recusada.
+func New(d app.Deps, cfg Config) (*Identity, error) {
 	hasher, err := argon2.NewHasher(cfg.Hashing, cfg.MaxConcurrentHashes)
 	if err != nil {
-		return httpserver.Module{}, fmt.Errorf("montando o hasher de senhas: %w", err)
+		return nil, fmt.Errorf("montando o hasher de senhas: %w", err)
 	}
-	users := userpg.NewUsers(d.DB)
-	handlers := identityhttp.NewHandlers(d.Logger, identityhttp.UseCases{
-		Register: application.NewRegisterUser(users, hasher, idgen.IDs{}, clock.System{}),
+	return &Identity{deps: d, hasher: hasher}, nil
+}
+
+// Module devolve as rotas de administração de usuários, prontas para o cmd/api
+// montar.
+func (i *Identity) Module() httpserver.Module {
+	users := userpg.NewUsers(i.deps.DB)
+	handlers := identityhttp.NewHandlers(i.deps.Logger, identityhttp.UseCases{
+		Register: application.NewRegisterUser(users, i.hasher, idgen.IDs{}, clock.System{}),
 		Get:      application.NewGetUser(users),
 		List:     application.NewListUsers(users),
 	})
-	return httpserver.Module{Prefix: identityhttp.Prefix, Handler: identityhttp.Routes(handlers)}, nil
+	return httpserver.Module{Prefix: identityhttp.Prefix, Handler: identityhttp.Routes(handlers)}
+}
+
+// UserAuthenticator devolve o caso de uso que confere e-mail e senha, para o
+// cmd/api entregar ao login do contexto oauth. Ele calcula o hash fictício na
+// hora, por isso recebe ctx e roda uma vez, na inicialização.
+func (i *Identity) UserAuthenticator(ctx context.Context) (*application.AuthenticateUser, error) {
+	authenticate, err := application.NewAuthenticateUser(ctx, userpg.NewUsers(i.deps.DB), i.hasher)
+	if err != nil {
+		return nil, fmt.Errorf("montando a autenticação de usuários: %w", err)
+	}
+	return authenticate, nil
+}
+
+// Module devolve as rotas de administração de usuários, prontas para o cmd/api
+// montar. Devolve erro se a configuração do hasher for recusada.
+func Module(d app.Deps, cfg Config) (httpserver.Module, error) {
+	identity, err := New(d, cfg)
+	if err != nil {
+		return httpserver.Module{}, err
+	}
+	return identity.Module(), nil
 }
 
 // UserFinder devolve o caso de uso que lê um usuário, para o cmd/api entregar a

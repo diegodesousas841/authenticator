@@ -22,7 +22,10 @@ func env(values map[string]string) func(string) string {
 
 // required são as variáveis sem padrão.
 func required(extra map[string]string) func(string) string {
-	values := map[string]string{"ISSUER_BASE_URL": "https://auth.acme.com", "KEY_ENCRYPTION_KEY": masterKey}
+	values := map[string]string{
+		"ISSUER_BASE_URL": "https://auth.acme.com", "KEY_ENCRYPTION_KEY": masterKey,
+		"LOGIN_UI_URL": "https://login.acme.com/login", "CONSENT_UI_URL": "https://login.acme.com/consent",
+	}
 	for k, v := range extra {
 		values[k] = v
 	}
@@ -125,5 +128,27 @@ func TestModulesServeKeyRoutes(t *testing.T) {
 	admin.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", http.NoBody))
 	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "tenant_not_found") {
 		t.Errorf("POST / = %d %s, quer 404 tenant_not_found", rec.Code, rec.Body)
+	}
+}
+
+func TestLoadConfigReadsTheFrontendPages(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := api.LoadConfig(required(nil))
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if cfg.Frontend.Login.String() != "https://login.acme.com/login" || cfg.Frontend.Consent.String() != "https://login.acme.com/consent" {
+		t.Errorf("Frontend = %v e %v", cfg.Frontend.Login, cfg.Frontend.Consent)
+	}
+	for _, raw := range []string{"", "login.acme.com", "http://login.acme.com/login", "https://login.acme.com/login#x", "https://u@login.acme.com"} {
+		for _, name := range []string{"LOGIN_UI_URL", "CONSENT_UI_URL"} {
+			if _, err := api.LoadConfig(required(map[string]string{name: raw})); err == nil || !strings.Contains(err.Error(), name) {
+				t.Errorf("LoadConfig com %s=%q = %v, quer erro citando a variável", name, raw, err)
+			}
+		}
+	}
+	if _, err := api.LoadConfig(required(map[string]string{"LOGIN_UI_URL": "http://localhost:3000/login"})); err != nil {
+		t.Errorf("LoadConfig com http no loopback = %v", err)
 	}
 }

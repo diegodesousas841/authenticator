@@ -7,9 +7,9 @@ import (
 )
 
 // MaxSignedTokenLifetime é a vida mais longa de um token assinado, a do access
-// token da ADR 0007. Uma chave substituída fica publicada pelo menos esse
-// tempo, para que todo token assinado com ela ainda possa ser validado.
-const MaxSignedTokenLifetime = 10 * time.Minute
+// token. Uma chave substituída fica publicada pelo menos esse tempo, para que
+// todo token assinado com ela ainda possa ser validado.
+const MaxSignedTokenLifetime = AccessTokenLifetime
 
 // ErrKeyRotationPending indica uma rotação pedida enquanto a chave da rotação
 // anterior ainda espera para assinar.

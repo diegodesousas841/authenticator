@@ -6,7 +6,8 @@ Plano de construção do servidor OAuth 2.1/OIDC multitenant. As decisões estã
 - [0006: permissões em RBAC](adr/0006-modelo-de-permissoes-rbac.md);
 - [0007: perfil OAuth](adr/0007-perfil-oauth.md);
 - [0008: segredo de client](adr/0008-segredo-de-client.md);
-- [0009: códigos de erro](adr/0009-codigos-de-erro.md).
+- [0009: códigos de erro](adr/0009-codigos-de-erro.md);
+- [0010: login e consentimento em frontend externo](adr/0010-login-e-consentimento-em-frontend-externo.md).
 
 Cada linha da tabela de stacks é uma stack de PRs (veja [Tarefas grandes: stacks](../AGENTS.md#tarefas-grandes-stacks)), feita na ordem e de dentro para fora em cada contexto. Antes de cada stack, o agente detalha as camadas e espera concordância.
 
@@ -63,10 +64,11 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 - **Scope pedido que não é permissão fica de fora** (decidido na stack 6): um token como `openid` não é permissão de nenhuma API, e o `access` o ignora em vez de recusar, para que a stack 9 trate os scopes do OIDC à parte.
 - **Tenant sem chave responde 503** (decidido na stack 6): `signing_key_not_found`, porque o client não tem como corrigir; quem resolve é a administração do tenant.
 
+- **Login e consentimento num frontend externo** (decidido antes da stack 7): as páginas ficam numa SPA de outro projeto, que usa uma API JSON sem cookie. O cookie de sessão só é gravado numa navegação de volta ao authenticator. Veja a [ADR 0010](adr/0010-login-e-consentimento-em-frontend-externo.md).
+
 ## Pontos em aberto
 
 Decidir antes da stack indicada:
 
 - **Bootstrap do tenant de sistema** (stack 10, adiado da stack 1): como nasce o primeiro administrador? Uma sugestão é um comando `cmd/admin` que cria o tenant de sistema e um usuário, uma única vez.
-- **Páginas de login e consentimento** (stack 7): HTML mínimo com `html/template` servido pelo `cmd/api`, ou um frontend separado?
 - **Fluxos de conta** (depois da stack 9): verificação de e-mail, recuperação de senha e MFA exigem envio de e-mail, um contexto novo.

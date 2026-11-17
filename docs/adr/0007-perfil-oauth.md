@@ -1,6 +1,6 @@
 # ADR 0007: perfil OAuth 2.1 e OIDC, implementado sobre primitivas criptográficas
 
-- **Status:** aceita; o armazenamento do segredo de client foi emendado pela [ADR 0008](0008-segredo-de-client.md)
+- **Status:** aceita; o armazenamento do segredo de client foi emendado pela [ADR 0008](0008-segredo-de-client.md), e as páginas de login e consentimento, pela [ADR 0010](0010-login-e-consentimento-em-frontend-externo.md)
 - **Data:** 2026-10-30
 
 ## Contexto
@@ -73,4 +73,4 @@ Implementação própria do perfil abaixo, com a criptografia em bibliotecas con
 - Cada endpoint tem testes `httptest` com os casos de erro da RFC: `invalid_grant`, `invalid_client` e `invalid_scope`, com os status certos.
 - A suíte de conformidade da OpenID Foundation (perfil Basic OP) entra como verificação manual no fim do roadmap.
 - A chave mestra das chaves privadas é configuração obrigatória do `cmd/api`. Perdê-la invalida todas as chaves e exige rotação geral.
-- Login e consentimento precisam de páginas HTML, servidas pelo próprio `cmd/api`. O formato está em aberto no roadmap.
+- Login e consentimento precisam de páginas HTML. Elas ficam num frontend externo, que conversa com o authenticator por uma API JSON (emendado pela [ADR 0010](0010-login-e-consentimento-em-frontend-externo.md)).

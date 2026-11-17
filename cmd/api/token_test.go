@@ -128,14 +128,21 @@ func (s *apiServer) token(form url.Values, clientID, secret string) *httptest.Re
 // aponta, só com a stdlib, como uma API do tenant faria, e devolve os claims.
 func (s *apiServer) verifyRS256(compact string) map[string]any {
 	s.t.Helper()
+	return s.verifySigned(compact, "at+jwt")
+}
+
+// verifySigned confere a assinatura de compact como verifyRS256, com o typ
+// dado no cabeçalho.
+func (s *apiServer) verifySigned(compact, typ string) map[string]any {
+	s.t.Helper()
 	parts := strings.Split(compact, ".")
 	if len(parts) != 3 {
 		s.t.Fatalf("o token não é um JWS compacto: %q", compact)
 	}
 	var header struct{ Alg, Kid, Typ string }
 	decodeSegment(s.t, parts[0], &header)
-	if header.Alg != "RS256" || header.Typ != "at+jwt" {
-		s.t.Errorf("cabeçalho = %+v, quer RS256 e at+jwt", header)
+	if header.Alg != "RS256" || header.Typ != typ {
+		s.t.Errorf("cabeçalho = %+v, quer RS256 e %s", header, typ)
 	}
 
 	rec := httptest.NewRecorder()

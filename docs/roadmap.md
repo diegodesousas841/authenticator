@@ -7,7 +7,8 @@ Plano de construção do servidor OAuth 2.1/OIDC multitenant. As decisões estã
 - [0007: perfil OAuth](adr/0007-perfil-oauth.md);
 - [0008: segredo de client](adr/0008-segredo-de-client.md);
 - [0009: códigos de erro](adr/0009-codigos-de-erro.md);
-- [0010: login e consentimento em frontend externo](adr/0010-login-e-consentimento-em-frontend-externo.md).
+- [0010: login e consentimento em frontend externo](adr/0010-login-e-consentimento-em-frontend-externo.md);
+- [0011: API admin protegida pelos tokens do tenant de sistema](adr/0011-api-admin-com-tokens-do-tenant-de-sistema.md).
 
 Cada linha da tabela de stacks é uma stack de PRs (veja [Tarefas grandes: stacks](../AGENTS.md#tarefas-grandes-stacks)), feita na ordem e de dentro para fora em cada contexto. Antes de cada stack, o agente detalha as camadas e espera concordância.
 
@@ -83,10 +84,11 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 - **`id_token` mínimo** (decidido na stack 9): `iss`, `sub`, `aud` (o client), `exp`, `iat`, `auth_time` e `nonce`, com vida de 10 minutos e `typ: JWT`. Os claims de perfil saem só no `/userinfo`. Ele sai na troca do código com `openid` e em cada refresh de uma família com `openid`, este sem `nonce` (OIDC Core, seção 12.2).
 - **`/userinfo` com qualquer access token do issuer** (decidido na stack 9): GET ou POST, com o token no `Authorization: Bearer`. Vale qualquer access token ativo do issuer com `openid`, seja qual for o `aud`. O `profile` dá `name` e `updated_at`; o `email` dá `email` e `email_verified: false`, porque ainda não há verificação de e-mail.
 
+- **Primeiro administrador pelo `cmd/admin`** (decidido antes da stack 10): um comando que roda uma vez cria o tenant de sistema, o primeiro usuário e um client de automação com a permissão `admin:manage`. Veja a [ADR 0011](adr/0011-api-admin-com-tokens-do-tenant-de-sistema.md).
+
 ## Pontos em aberto
 
 Decidir antes da stack indicada:
 
-- **Bootstrap do tenant de sistema** (stack 10, adiado da stack 1): como nasce o primeiro administrador? Uma sugestão é um comando `cmd/admin` que cria o tenant de sistema e um usuário, uma única vez.
 - **Parâmetros de OIDC antes da conformidade** (depois da stack 9): `prompt`, `max_age` e `login_hint` ficaram de fora da stack 9 e são cobrados pela suíte Basic OP.
 - **Fluxos de conta** (depois da stack 9): verificação de e-mail, recuperação de senha e MFA exigem envio de e-mail, um contexto novo.

@@ -1,0 +1,40 @@
+package application
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/diegodesousas841/authenticator/internal/oauth/domain"
+)
+
+// tokenSigner assina tokens com a chave ativa do tenant. É o que todo grant do
+// /token faz no fim.
+type tokenSigner struct {
+	keys   KeySource
+	opener KeyOpener
+	signer Signer
+}
+
+// sign assina token com a chave que assina em now no tenant. A chave é
+// escolhida por now, não pelo iat, que é truncado no segundo e pode cair antes
+// da ativação da primeira chave.
+func (s tokenSigner) sign(ctx context.Context, tenantID domain.TenantID, token domain.AccessToken, now time.Time) (string, error) {
+	keys, err := s.keys.Keys(ctx, tenantID)
+	if err != nil {
+		return "", fmt.Errorf("lendo as chaves do tenant %s: %w", tenantID, err)
+	}
+	key, ok := domain.NewKeyRing(keys).Active(now)
+	if !ok {
+		return "", fmt.Errorf("assinando token no tenant %s: %w", tenantID, ErrSigningKeyNotFound)
+	}
+	private, err := s.opener.Open(tenantID, key.ID, key.PrivateKey)
+	if err != nil {
+		return "", fmt.Errorf("decifrando a chave %s do tenant %s: %w", key.ID, tenantID, err)
+	}
+	signed, err := s.signer.Sign(token, SignerKey{ID: key.ID, Algorithm: key.Algorithm, Private: private})
+	if err != nil {
+		return "", fmt.Errorf("assinando token com a chave %s: %w", key.ID, err)
+	}
+	return signed, nil
+}

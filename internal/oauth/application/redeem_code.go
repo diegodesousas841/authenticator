@@ -61,7 +61,8 @@ func (uc *RedeemAuthorizationCode) Execute(ctx context.Context, in Authorization
 	if err != nil {
 		return TokenOutput{}, fmt.Errorf("resgatando código no tenant %q: %w", in.Slug, err)
 	}
-	clientID, grants, err := uc.identify(ctx, tenant.ID, in.Credentials)
+	identifier := clientIdentifier{clients: uc.deps.Clients, directory: uc.deps.Directory}
+	clientID, grants, err := identifier.identify(ctx, tenant.ID, in.Credentials)
 	if err != nil {
 		return TokenOutput{}, err
 	}
@@ -96,25 +97,4 @@ func (uc *RedeemAuthorizationCode) Execute(ctx context.Context, in Authorization
 		return TokenOutput{}, err
 	}
 	return TokenOutput{AccessToken: signed, TokenType: TokenTypeBearer, ExpiresIn: token.ExpiresIn(), Scope: token.Scope.String()}, nil
-}
-
-// identify devolve o client e os grants dele. Com segredo, o client é
-// autenticado; sem segredo, ele precisa ser public (ADR 0010). Um
-// confidential sem segredo é ErrInvalidClient.
-func (uc *RedeemAuthorizationCode) identify(ctx context.Context, tenantID domain.TenantID, credentials ClientCredentials) (string, []string, error) {
-	if credentials.Secret != "" {
-		client, err := uc.deps.Clients.Authenticate(ctx, tenantID, credentials)
-		if err != nil {
-			return "", nil, fmt.Errorf("autenticando client no tenant %s: %w", tenantID, err)
-		}
-		return client.ID, client.GrantTypes, nil
-	}
-	client, err := uc.deps.Directory.Find(ctx, tenantID, credentials.ClientID)
-	if err != nil {
-		return "", nil, fmt.Errorf("identificando client no tenant %s: %w", tenantID, err)
-	}
-	if client.Type != ClientTypePublic {
-		return "", nil, fmt.Errorf("identificando client %s: %w: confidential sem segredo", client.ID, ErrInvalidClient)
-	}
-	return client.ID, client.GrantTypes, nil
 }

@@ -27,12 +27,22 @@ const (
 const JWKSMaxAge = 5 * time.Minute
 
 // IssuerRoutes devolve as rotas públicas do issuer, relativas a IssuerPrefix.
-func IssuerRoutes(h *Handlers) http.Handler {
+// frontendOrigins são as origens do frontend de login e consentimento, as
+// únicas que o CORS da API JSON dele libera.
+func IssuerRoutes(h *Handlers, frontendOrigins ...string) http.Handler {
 	r := chi.NewRouter()
 	r.Get(jwksPath, h.JWKS)
 	r.Get(discoveryPath, h.Discovery)
 	r.Post(tokenPath, h.Token)
 	r.Get(authorizePath, h.Authorize)
 	r.Get(resumePath, h.Resume)
+
+	frontend := r.With(allowFrontend(frontendOrigins))
+	frontend.Options(loginRequestPath, preflight)
+	frontend.Get(loginRequestPath, h.LoginRequest)
+	frontend.Post(loginRequestPath, h.AcceptLogin)
+	frontend.Options(consentRequestPath, preflight)
+	frontend.Get(consentRequestPath, h.ConsentRequest)
+	frontend.Post(consentRequestPath, h.AnswerConsent)
 	return r
 }

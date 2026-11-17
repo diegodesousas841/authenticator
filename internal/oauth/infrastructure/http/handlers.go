@@ -28,13 +28,15 @@ type UseCases struct {
 	// Authorize e Resume atendem o /authorize e a volta do navegador.
 	Authorize UseCase[application.AuthorizeInput, application.AuthorizeOutput]
 	Resume    UseCase[application.ResumeInput, application.AuthorizeOutput]
+	// Interaction atende a API JSON do frontend de login e consentimento.
+	Interaction Interactions
 }
 
 // Handlers atende as rotas de AdminRoutes e de IssuerRoutes.
 type Handlers struct {
 	respond *httpserver.Responder
-	// browser responde os erros das rotas que o navegador visita, em que um
-	// client desconhecido é 400, não o 401 do /token.
+	// browser responde os erros das rotas que o navegador visita e da API do
+	// frontend, em que um client desconhecido é 400, não o 401 do /token.
 	browser *httpserver.Responder
 	uc      UseCases
 }

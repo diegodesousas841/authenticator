@@ -70,10 +70,11 @@ var errorStatuses = []httpserver.ErrorStatus{
 	{Err: application.ErrSigningKeyNotFound, Status: http.StatusServiceUnavailable},
 }
 
-// browserErrorStatuses são os erros das rotas que o navegador visita que não
-// respondem 400.
+// browserErrorStatuses são os erros das rotas que o navegador visita e da API
+// do frontend que não respondem 400.
 var browserErrorStatuses = []httpserver.ErrorStatus{
 	{Err: application.ErrTenantNotFound, Status: http.StatusNotFound},
+	{Err: application.ErrInvalidCredentials, Status: http.StatusUnauthorized},
 	{Err: domain.ErrAuthorizationRequestNotFound, Status: http.StatusNotFound},
 	{Err: domain.ErrAuthorizationRequestExpired, Status: http.StatusGone},
 }

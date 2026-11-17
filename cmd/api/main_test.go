@@ -122,7 +122,7 @@ func TestModulesServeTenantUserAndClientRoutesTogether(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
-	mods, err := modules(app.Deps{Logger: slog.New(slog.DiscardHandler)}, cfg)
+	mods, err := modules(t.Context(), app.Deps{Logger: slog.New(slog.DiscardHandler)}, cfg)
 	if err != nil {
 		t.Fatalf("modules: %v", err)
 	}
@@ -171,7 +171,10 @@ const testKeyEncryptionKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 // env devolve values, com a base do issuer e a chave mestra de oauth quando
 // values não as traz: são obrigatórias, mas só os testes de oauth as variam.
 func env(values map[string]string) func(string) string {
-	defaults := map[string]string{"ISSUER_BASE_URL": "https://auth.acme.com", "KEY_ENCRYPTION_KEY": testKeyEncryptionKey}
+	defaults := map[string]string{
+		"ISSUER_BASE_URL": "https://auth.acme.com", "KEY_ENCRYPTION_KEY": testKeyEncryptionKey,
+		"LOGIN_UI_URL": "https://login.acme.com/login", "CONSENT_UI_URL": "https://login.acme.com/consent",
+	}
 	return func(key string) string {
 		if value, ok := values[key]; ok {
 			return value
@@ -183,7 +186,7 @@ func env(values map[string]string) func(string) string {
 func TestLoadConfigRequiresOAuthConfig(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"ISSUER_BASE_URL", "KEY_ENCRYPTION_KEY"} {
+	for _, name := range []string{"ISSUER_BASE_URL", "KEY_ENCRYPTION_KEY", "LOGIN_UI_URL", "CONSENT_UI_URL"} {
 		_, err := loadConfig(env(map[string]string{"DATABASE_URL": testDatabaseURL, name: ""}))
 		if err == nil || !strings.Contains(err.Error(), name) {
 			t.Errorf("loadConfig sem %s = %v, quer erro citando a variável", name, err)
@@ -200,7 +203,7 @@ func TestModulesServeOAuthRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
-	mods, err := modules(app.Deps{Logger: slog.New(slog.DiscardHandler)}, cfg)
+	mods, err := modules(t.Context(), app.Deps{Logger: slog.New(slog.DiscardHandler)}, cfg)
 	if err != nil {
 		t.Fatalf("modules: %v", err)
 	}

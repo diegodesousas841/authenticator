@@ -58,7 +58,7 @@ func newAPIServer(t *testing.T) *apiServer {
 	if err != nil {
 		t.Fatalf("loadConfig: %v", err)
 	}
-	mods, err := modules(app.Deps{Logger: slog.New(slog.DiscardHandler), DB: pool}, cfg)
+	mods, err := modules(t.Context(), app.Deps{Logger: slog.New(slog.DiscardHandler), DB: pool}, cfg)
 	if err != nil {
 		t.Fatalf("modules: %v", err)
 	}

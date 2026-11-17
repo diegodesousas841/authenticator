@@ -20,6 +20,9 @@ services:
       # Chave mestra das chaves de assinatura, só para desenvolvimento: fora
       # daqui, ela vem de um cofre de segredos e nunca do repositório.
       KEY_ENCRYPTION_KEY: ZGV2LW9ubHktbWFzdGVyLWtleS0zMi1ieXRlcyEhISE=
+      # Páginas de login e consentimento do frontend externo (ADR 0010).
+      LOGIN_UI_URL: http://localhost:3000/login
+      CONSENT_UI_URL: http://localhost:3000/consent
     # Porta do entrypoint api (HTTP_ADDR padrão :8080). Publicada no `make up`
     # e no `make run`.
     ports:

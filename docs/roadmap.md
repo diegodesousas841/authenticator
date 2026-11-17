@@ -66,6 +66,11 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 
 - **Login e consentimento num frontend externo** (decidido antes da stack 7): as páginas ficam numa SPA de outro projeto, que usa uma API JSON sem cookie. O cookie de sessão só é gravado numa navegação de volta ao authenticator. Veja a [ADR 0010](adr/0010-login-e-consentimento-em-frontend-externo.md).
 
+- **`resource` obrigatório também no `/authorize`** (decidido na stack 7): como no `/token`, o client diz a API do token. As permissões são calculadas depois do login, e o consentimento mostra só as efetivas.
+- **Sessão e pedido em cookies presos ao issuer** (decidido na stack 7): `Path=/t/<slug>`, `HttpOnly`, `Secure`, `SameSite=Lax`. A sessão vive 12 horas e não tem logout até a stack 9.
+- **Limpeza sem worker** (decidido na stack 7): pedidos, sessões e códigos vencidos são apagados a cada linha nova do mesmo tenant.
+- **Um hasher de senhas por processo** (decidido na stack 7): o cadastro de usuários e o login do frontend dividem o mesmo argon2 e o mesmo limite de hashes simultâneos.
+
 ## Pontos em aberto
 
 Decidir antes da stack indicada:

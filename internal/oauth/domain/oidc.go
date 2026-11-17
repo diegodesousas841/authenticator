@@ -34,6 +34,19 @@ func (s Scope) Identity() Scope {
 	return Scope{tokens: tokens}
 }
 
+// Permissions devolve s sem os scopes do OIDC de Identity: o que o access
+// trata como permissões.
+func (s Scope) Permissions() Scope {
+	identity := s.Identity()
+	var tokens []string
+	for _, token := range s.tokens {
+		if !identity.has(token) {
+			tokens = append(tokens, token)
+		}
+	}
+	return Scope{tokens: tokens}
+}
+
 // Union devolve os tokens de s e de other, sem repetição e em ordem.
 func (s Scope) Union(other Scope) Scope {
 	tokens := slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(s.tokens), other.tokens...))))

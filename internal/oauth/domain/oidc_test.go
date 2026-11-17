@@ -32,6 +32,23 @@ func TestScopeIdentityKeepsTheOIDCScopesOnlyWithOpenID(t *testing.T) {
 	}
 }
 
+func TestScopePermissionsDropOnlyTheOIDCScopes(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		raw, want string
+	}{
+		{"openid profile email invoices:read", "invoices:read"},
+		{"openid", ""},
+		{"profile invoices:read", "invoices:read profile"},
+	}
+	for _, tt := range tests {
+		if got := mustScope(t, tt.raw).Permissions().String(); got != tt.want {
+			t.Errorf("Permissions(%q) = %q, quer %q", tt.raw, got, tt.want)
+		}
+	}
+}
+
 func TestScopeUnionSortsWithoutRepetition(t *testing.T) {
 	t.Parallel()
 

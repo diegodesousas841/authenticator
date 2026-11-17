@@ -2,6 +2,7 @@ package jose_test
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -139,5 +140,62 @@ func TestSignErrorsNeverShowThePrivateKey(t *testing.T) {
 	_, err := jose.NewSigner().Sign(accessToken(t), application.SignerKey{Algorithm: domain.AlgorithmRS256, Private: application.NewPrivateKey([]byte(secret))})
 	if err == nil || strings.Contains(err.Error(), secret) {
 		t.Errorf("Sign = %v, quer erro sem a chave", err)
+	}
+}
+
+func TestSignIDTokenProducesAnOIDCIDToken(t *testing.T) {
+	t.Parallel()
+
+	key, public := signerKey(t)
+	issuer := accessToken(t).Issuer
+	nonce, err := domain.ParseNonce("n-0S6")
+	if err != nil {
+		t.Fatal(err)
+	}
+	authTime := issuedAt.Add(-time.Hour)
+	compact, err := jose.NewSigner().SignIDToken(domain.NewIDToken(issuer, "ana", portalID, authTime, nonce, issuedAt), key)
+	if err != nil {
+		t.Fatalf("SignIDToken = %v", err)
+	}
+
+	jws, payload := verify(t, compact, public)
+	if header := jws.Signatures[0].Header; header.KeyID != keyID || header.ExtraHeaders["typ"] != "JWT" {
+		t.Errorf("cabeçalho com kid %q e typ %v; quer %s e JWT", header.KeyID, header.ExtraHeaders["typ"], keyID)
+	}
+	var claims map[string]any
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"iss": "https://auth.acme.com/t/acme", "sub": "ana", "aud": portalID, "nonce": "n-0S6",
+		"iat": float64(issuedAt.Unix()), "exp": float64(issuedAt.Add(domain.IDTokenLifetime).Unix()), "auth_time": float64(authTime.Unix()),
+	}
+	if len(claims) != len(want) {
+		t.Errorf("claims = %v, quer só %v", claims, want)
+	}
+	for name, value := range want {
+		if claims[name] != value {
+			t.Errorf("claim %s = %v, quer %v", name, claims[name], value)
+		}
+	}
+
+	// O typ JWT impede que o id_token passe por access token.
+	if _, err := jose.NewVerifier().Verify(compact, []domain.PublicKey{public}); !errors.Is(err, application.ErrUnverifiedToken) {
+		t.Errorf("o id_token passou como access token: %v", err)
+	}
+}
+
+func TestSignIDTokenOmitsAnEmptyNonce(t *testing.T) {
+	t.Parallel()
+
+	key, public := signerKey(t)
+	token := domain.NewIDToken(accessToken(t).Issuer, "ana", portalID, issuedAt, domain.Nonce{}, issuedAt)
+	compact, err := jose.NewSigner().SignIDToken(token, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, payload := verify(t, compact, public)
+	if strings.Contains(string(payload), "nonce") {
+		t.Errorf("payload = %s, quer sem nonce", payload)
 	}
 }

@@ -78,9 +78,15 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 - **`/revoke` só para refresh tokens** (decidido na stack 8): o client revoga a família de um refresh dele; um public se identifica só pelo `client_id`. Um token desconhecido, de outro client ou malformado responde 200 sem fazer nada (RFC 7009, seção 2.2). O access token é um JWT de 10 minutos sem estado, e revogá-lo responde `unsupported_token_type`.
 - **`/introspect` só para clients confidential** (decidido na stack 8): um refresh token só aparece ativo para o client dono dele. Um access token aparece ativo para qualquer client confidential do tenant se a assinatura, o `iss` e o `exp` conferem; revogar a família não o desativa antes do `exp`.
 
+- **`openid` dispensa o `resource`** (decidido na stack 9): um `/authorize` com `openid` pode vir sem `resource`, como mandam os clients de OIDC e a suíte de conformidade. Nesse caso, o access token é do próprio issuer (`aud` é o issuer), leva só os scopes do OIDC e serve só ao `/userinfo`. Com `resource`, o token da API leva as permissões e também os scopes do OIDC.
+- **Scopes do OIDC fora do access** (decidido na stack 9): `openid`, `profile` e `email` não são permissões de nenhuma API. O `oauth` os tira do pedido e os soma às permissões efetivas; `profile` e `email` sem `openid` são ignorados. O consentimento os mostra junto das permissões e os lembra do mesmo jeito.
+- **`id_token` mínimo** (decidido na stack 9): `iss`, `sub`, `aud` (o client), `exp`, `iat`, `auth_time` e `nonce`, com vida de 10 minutos e `typ: JWT`. Os claims de perfil saem só no `/userinfo`. Ele sai na troca do código com `openid` e em cada refresh de uma família com `openid`, este sem `nonce` (OIDC Core, seção 12.2).
+- **`/userinfo` com qualquer access token do issuer** (decidido na stack 9): GET ou POST, com o token no `Authorization: Bearer`. Vale qualquer access token ativo do issuer com `openid`, seja qual for o `aud`. O `profile` dá `name` e `updated_at`; o `email` dá `email` e `email_verified: false`, porque ainda não há verificação de e-mail.
+
 ## Pontos em aberto
 
 Decidir antes da stack indicada:
 
 - **Bootstrap do tenant de sistema** (stack 10, adiado da stack 1): como nasce o primeiro administrador? Uma sugestão é um comando `cmd/admin` que cria o tenant de sistema e um usuário, uma única vez.
+- **Parâmetros de OIDC antes da conformidade** (depois da stack 9): `prompt`, `max_age` e `login_hint` ficaram de fora da stack 9 e são cobrados pela suíte Basic OP.
 - **Fluxos de conta** (depois da stack 9): verificação de e-mail, recuperação de senha e MFA exigem envio de e-mail, um contexto novo.

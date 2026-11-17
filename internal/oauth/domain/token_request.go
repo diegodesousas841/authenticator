@@ -31,13 +31,13 @@ type GrantType string
 // GrantClientCredentials é o acesso da aplicação em nome dela mesma.
 const GrantClientCredentials GrantType = "client_credentials"
 
-// ParseGrantType valida o grant_type do pedido. Os demais grants da ADR 0007
-// entram quando o /token passar a emiti-los.
+// ParseGrantType valida o grant_type do pedido. O refresh_token da ADR 0007
+// entra quando o /token passar a emiti-lo.
 func ParseGrantType(raw string) (GrantType, error) {
 	switch grant := GrantType(raw); grant {
 	case "":
 		return "", fmt.Errorf("%w: grant_type ausente", ErrInvalidRequest)
-	case GrantClientCredentials:
+	case GrantClientCredentials, GrantAuthorizationCode:
 		return grant, nil
 	default:
 		return "", fmt.Errorf("%w: %q", ErrUnsupportedGrantType, raw)

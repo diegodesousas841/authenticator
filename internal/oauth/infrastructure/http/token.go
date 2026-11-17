@@ -26,7 +26,8 @@ const (
 
 // tokenAuthMethods são as formas de autenticar o client no /token (veja ADR
 // 0007), na ordem em que o discovery as anuncia.
-var tokenAuthMethods = []string{"client_secret_basic", "client_secret_post"}
+// O none é o client public do authorization_code, que só traz o client_id.
+var tokenAuthMethods = []string{"client_secret_basic", "client_secret_post", "none"}
 
 // grantHandler emite o token de um grant a partir do formulário já lido.
 type grantHandler func(w http.ResponseWriter, r *http.Request, form url.Values, credentials presentedCredentials)
@@ -44,6 +45,7 @@ type presentedCredentials struct {
 func (h *Handlers) grants() map[domain.GrantType]grantHandler {
 	return map[domain.GrantType]grantHandler{
 		domain.GrantClientCredentials: h.clientCredentials,
+		domain.GrantAuthorizationCode: h.authorizationCode,
 	}
 }
 
@@ -91,6 +93,22 @@ func (h *Handlers) clientCredentials(w http.ResponseWriter, r *http.Request, for
 	h.respond.JSON(w, r, http.StatusOK, toTokenResponse(out))
 }
 
+// authorizationCode troca o código do /authorize pelo token do usuário.
+func (h *Handlers) authorizationCode(w http.ResponseWriter, r *http.Request, form url.Values, credentials presentedCredentials) {
+	out, err := h.uc.RedeemAuthorizationCode.Execute(r.Context(), application.AuthorizationCodeInput{
+		Slug:         r.PathValue("slug"),
+		Credentials:  credentials.ClientCredentials,
+		Code:         form.Get("code"),
+		RedirectURI:  form.Get("redirect_uri"),
+		CodeVerifier: form.Get("code_verifier"),
+	})
+	if err != nil {
+		h.tokenError(w, r, err, credentials)
+		return
+	}
+	h.respond.JSON(w, r, http.StatusOK, toTokenResponse(out))
+}
+
 // tokenError responde err e, se o client tentou o Basic e foi recusado, o
 // desafio que o RFC 6749 exige junto do 401.
 func (h *Handlers) tokenError(w http.ResponseWriter, r *http.Request, err error, credentials presentedCredentials) {
@@ -121,15 +139,16 @@ func readTokenForm(w http.ResponseWriter, r *http.Request) (url.Values, error) {
 }
 
 // readCredentials lê as credenciais do Authorization (client_secret_basic) ou
-// do formulário (client_secret_post). O client usa uma forma só: com o Basic,
-// o corpo pode repetir o client_id, mas não trazer outro nem o segredo.
-// Devolve application.ErrInvalidClient sem credenciais completas e
-// domain.ErrInvalidRequest com as duas formas.
+// do formulário (client_secret_post, ou só o client_id de um client public,
+// o none). O client usa uma forma só: com o Basic, o corpo pode repetir o
+// client_id, mas não trazer outro nem o segredo. Devolve
+// application.ErrInvalidClient sem client_id e domain.ErrInvalidRequest com as
+// duas formas. Quem decide se um client pode vir sem segredo é o grant.
 func readCredentials(r *http.Request, form url.Values) (presentedCredentials, error) {
 	if r.Header.Get("Authorization") == "" {
 		credentials := application.ClientCredentials{ClientID: form.Get("client_id"), Secret: form.Get("client_secret")}
-		if credentials.ClientID == "" || credentials.Secret == "" {
-			return presentedCredentials{}, fmt.Errorf("%w: credenciais ausentes", application.ErrInvalidClient)
+		if credentials.ClientID == "" {
+			return presentedCredentials{}, fmt.Errorf("%w: client_id ausente", application.ErrInvalidClient)
 		}
 		return presentedCredentials{ClientCredentials: credentials}, nil
 	}

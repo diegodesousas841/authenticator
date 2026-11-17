@@ -147,7 +147,6 @@ func TestTokenRejectsMalformedRequests(t *testing.T) {
 		{"basic e segredo no corpo", func(r *tokenRequest) { r.form.Set("client_secret", portalSecret) }, http.StatusBadRequest, "invalid_request"},
 		{"basic e outro client_id no corpo", func(r *tokenRequest) { r.form.Set("client_id", "outro") }, http.StatusBadRequest, "invalid_request"},
 		{"sem credenciais", func(r *tokenRequest) { r.basicID = "" }, http.StatusUnauthorized, "invalid_client"},
-		{"só client_id no corpo", func(r *tokenRequest) { r.basicID = ""; r.form.Set("client_id", portalID) }, http.StatusUnauthorized, "invalid_client"},
 		{"Authorization que não é Basic", func(r *tokenRequest) { r.basicID, r.authorization = "", "Bearer x" }, http.StatusUnauthorized, "invalid_client"},
 		{"Basic malformado", func(r *tokenRequest) { r.basicID, r.authorization = "", "Basic %%%" }, http.StatusUnauthorized, "invalid_client"},
 		{"Basic com escape inválido", func(r *tokenRequest) { r.basicID, r.authorization = "", "Basic JXp6Ong=" }, http.StatusUnauthorized, "invalid_client"},
@@ -205,5 +204,60 @@ func TestTokenMapsErrorsToStatuses(t *testing.T) {
 
 		assertResponse(t, rec, tt.status, `{"error":"`+tt.code+`"}`)
 		assertNoStore(t, rec)
+	}
+}
+
+func TestTokenRedeemsAnAuthorizationCode(t *testing.T) {
+	t.Parallel()
+
+	uc := unexpectedUseCases(t)
+	var got application.AuthorizationCodeInput
+	uc.RedeemAuthorizationCode = useCase[application.AuthorizationCodeInput, application.TokenOutput](
+		func(_ context.Context, in application.AuthorizationCodeInput) (application.TokenOutput, error) {
+			got = in
+			return application.TokenOutput{AccessToken: "jwt", TokenType: "Bearer", ExpiresIn: 10 * time.Minute, Scope: "invoices:read"}, nil
+		})
+	form := url.Values{
+		"grant_type": {"authorization_code"}, "code": {"codigo"}, "redirect_uri": {"https://app.acme.com/cb"},
+		"code_verifier": {"verificador"}, "client_id": {"spa"},
+	}
+	rec := serveToken(uc, tokenRequest{form: form, contentType: formType})
+
+	assertResponse(t, rec, http.StatusOK, `{"access_token":"jwt","token_type":"Bearer","expires_in":600,"scope":"invoices:read"}`)
+	assertNoStore(t, rec)
+	want := application.AuthorizationCodeInput{
+		Slug: "acme", Credentials: application.ClientCredentials{ClientID: "spa"},
+		Code: "codigo", RedirectURI: "https://app.acme.com/cb", CodeVerifier: "verificador",
+	}
+	if got != want {
+		t.Errorf("pedido = %+v\nquer %+v", got, want)
+	}
+}
+
+func TestTokenAnswersInvalidGrant(t *testing.T) {
+	t.Parallel()
+
+	uc := unexpectedUseCases(t)
+	uc.RedeemAuthorizationCode = useCase[application.AuthorizationCodeInput, application.TokenOutput](
+		func(context.Context, application.AuthorizationCodeInput) (application.TokenOutput, error) {
+			return application.TokenOutput{}, fmt.Errorf("contexto: %w", domain.ErrInvalidGrant)
+		})
+	form := url.Values{"grant_type": {"authorization_code"}, "code": {"x"}, "client_id": {"spa"}}
+	assertResponse(t, serveToken(uc, tokenRequest{form: form, contentType: formType}), http.StatusBadRequest, `{"error":"invalid_grant"}`)
+}
+
+// Sem segredo, quem recusa é o caso de uso do grant: o client_credentials
+// exige o segredo, e o client recebe invalid_client.
+func TestTokenPassesAClientWithoutSecretToTheGrant(t *testing.T) {
+	t.Parallel()
+
+	req := basicRequest()
+	req.basicID = ""
+	req.form.Set("client_id", portalID)
+	var got application.ClientCredentialsInput
+	rec := serveToken(issuing(t, &got, application.TokenOutput{}, application.ErrInvalidClient), req)
+	assertResponse(t, rec, http.StatusUnauthorized, `{"error":"invalid_client"}`)
+	if got.Credentials != (application.ClientCredentials{ClientID: portalID}) {
+		t.Errorf("credenciais = %+v", got.Credentials)
 	}
 }

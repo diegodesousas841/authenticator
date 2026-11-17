@@ -31,6 +31,8 @@ type UseCases struct {
 	// RevokeToken e IntrospectToken atendem o /revoke e o /introspect.
 	RevokeToken     UseCase[application.RevokeTokenInput, application.RevokeTokenOutput]
 	IntrospectToken UseCase[application.IntrospectTokenInput, application.IntrospectTokenOutput]
+	// UserInfo atende o /userinfo.
+	UserInfo UseCase[application.UserInfoInput, application.UserInfoOutput]
 	// Authorize e Resume atendem o /authorize e a volta do navegador.
 	Authorize UseCase[application.AuthorizeInput, application.AuthorizeOutput]
 	Resume    UseCase[application.ResumeInput, application.AuthorizeOutput]
@@ -114,6 +116,7 @@ func (h *Handlers) Discovery(w http.ResponseWriter, r *http.Request) {
 		Issuer:                 out.Issuer,
 		AuthorizationEndpoint:  out.Issuer + authorizePath,
 		JWKSURI:                out.Issuer + jwksPath,
+		UserinfoEndpoint:       out.Issuer + userinfoPath,
 		TokenEndpoint:          out.Issuer + tokenPath,
 		ResponseTypesSupported: []string{"code"},
 		GrantTypesSupported: []string{

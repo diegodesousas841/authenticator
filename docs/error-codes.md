@@ -133,7 +133,7 @@ Rotas públicas de cada tenant, abaixo de `/t/<slug>`, como `/jwks.json` e `/.we
 
 ## Autorização
 
-`GET /t/<slug>/authorize` e `GET /t/<slug>/authorize/resume`, que o navegador visita (veja a [ADR 0010](adr/0010-login-e-consentimento-em-frontend-externo.md)). Os erros abaixo respondem em JSON, sem redirecionar, porque não há um `redirect_uri` em que confiar. Os demais voltam ao `redirect_uri` do client como `?error=<código>&state=...&iss=...`: `invalid_request`, `unauthorized_client`, `unsupported_response_type`, `invalid_scope`, `invalid_target` e `access_denied`.
+`GET /t/<slug>/authorize` e `GET /t/<slug>/authorize/resume`, que o navegador visita (veja a [ADR 0010](adr/0010-login-e-consentimento-em-frontend-externo.md)). Os erros abaixo respondem em JSON, sem redirecionar, porque não há um `redirect_uri` em que confiar. Os demais voltam ao `redirect_uri` do client como `?error=<código>&state=...&iss=...`: `invalid_request` (inclusive um `state` ou `nonce` malformado), `unauthorized_client`, `unsupported_response_type`, `invalid_scope`, `invalid_target` (o `resource` só pode faltar num pedido com `openid`) e `access_denied`.
 
 | Código | Status | Quando acontece |
 |---|---|---|
@@ -142,6 +142,16 @@ Rotas públicas de cada tenant, abaixo de `/t/<slug>`, como `/jwks.json` e `/.we
 | `invalid_redirect_uri` | 400 | o `redirect_uri` falta ou não é um dos registrados no client |
 | `authorization_request_not_found` | 404 | o verificador da volta não existe, já foi usado ou veio sem o cookie do navegador que começou o pedido |
 | `authorization_request_expired` | 410 | o pedido passou de 10 minutos; o client precisa começar de novo |
+| `tenant_not_found` | 404 | o slug não é de um tenant ativo |
+
+## UserInfo
+
+`GET` ou `POST /t/<slug>/userinfo`, abaixo do issuer, com o access token em `Authorization: Bearer`. Os erros são os do RFC 6750 e trazem o desafio `WWW-Authenticate: Bearer`. Nenhuma resposta fica em cache.
+
+| Código | Status | Quando acontece |
+|---|---|---|
+| `invalid_token` | 401 | falta o token, a assinatura não confere com o JWKS, ele é de outro issuer, venceu, ou o usuário não existe mais |
+| `insufficient_scope` | 403 | o token não tem `openid` |
 | `tenant_not_found` | 404 | o slug não é de um tenant ativo |
 
 ## Login e consentimento

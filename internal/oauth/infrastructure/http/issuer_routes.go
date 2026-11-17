@@ -36,6 +36,8 @@ func IssuerRoutes(h *Handlers, frontendOrigins ...string) http.Handler {
 	r.Post(tokenPath, h.Token)
 	r.Post(revokePath, h.Revoke)
 	r.Post(introspectPath, h.Introspect)
+	r.Get(userinfoPath, h.UserInfo)
+	r.Post(userinfoPath, h.UserInfo)
 	r.Get(authorizePath, h.Authorize)
 	r.Get(resumePath, h.Resume)
 

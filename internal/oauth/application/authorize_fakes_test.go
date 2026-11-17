@@ -251,6 +251,15 @@ func (f *fakeCodes) Create(_ context.Context, code domain.AuthorizationCode) err
 	return nil
 }
 
+func (f *fakeCodes) Consume(_ context.Context, _ domain.TenantID, hash domain.TokenHash) (domain.AuthorizationCode, error) {
+	code, ok := f.byHash[hash]
+	if !ok {
+		return domain.AuthorizationCode{}, domain.ErrInvalidGrant
+	}
+	delete(f.byHash, hash)
+	return code, nil
+}
+
 // authorizeDeps são as portas do fluxo, já ligadas aos fakes.
 type authorizeDeps struct {
 	directory   *fakeDirectory

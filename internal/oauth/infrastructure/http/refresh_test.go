@@ -20,7 +20,8 @@ func TestTokenRefreshesAndReturnsTheNextRefresh(t *testing.T) {
 		func(_ context.Context, in application.RefreshTokenInput) (application.TokenOutput, error) {
 			got = in
 			return application.TokenOutput{
-				AccessToken: "jwt", TokenType: "Bearer", ExpiresIn: 10 * time.Minute, Scope: "invoices:read", RefreshToken: "proximo",
+				AccessToken: "jwt", TokenType: "Bearer", ExpiresIn: 10 * time.Minute, Scope: "invoices:read openid", RefreshToken: "proximo",
+				IDToken: "idjwt",
 			}, nil
 		})
 	form := url.Values{
@@ -30,7 +31,7 @@ func TestTokenRefreshesAndReturnsTheNextRefresh(t *testing.T) {
 	rec := serveToken(uc, tokenRequest{form: form, contentType: formType})
 
 	assertResponse(t, rec, http.StatusOK,
-		`{"access_token":"jwt","token_type":"Bearer","expires_in":600,"scope":"invoices:read","refresh_token":"proximo"}`)
+		`{"access_token":"jwt","token_type":"Bearer","expires_in":600,"scope":"invoices:read openid","refresh_token":"proximo","id_token":"idjwt"}`)
 	assertNoStore(t, rec)
 	want := application.RefreshTokenInput{
 		Slug: "acme", Credentials: application.ClientCredentials{ClientID: "spa"}, RefreshToken: "atual",

@@ -68,6 +68,8 @@ type AuthorizationParams struct {
 	Resource      Resource
 	State         State
 	CodeChallenge CodeChallenge
+	// Nonce volta no id_token de um login com openid.
+	Nonce Nonce
 }
 
 // AuthorizationRequest é um /authorize em andamento (veja ADR 0010). Ele fica

@@ -82,11 +82,15 @@ func (uc *IssueClientCredentialsToken) Execute(ctx context.Context, in ClientCre
 	if err != nil {
 		return TokenOutput{}, err
 	}
-	signed, err := uc.sign(ctx, tenant.ID, token, now)
+	signed, err := uc.signer().sign(ctx, tenant.ID, token, now)
 	if err != nil {
 		return TokenOutput{}, err
 	}
 	return TokenOutput{AccessToken: signed, TokenType: TokenTypeBearer, ExpiresIn: token.ExpiresIn(), Scope: token.Scope.String()}, nil
+}
+
+func (uc *IssueClientCredentialsToken) signer() tokenSigner {
+	return tokenSigner{keys: uc.deps.Keys, opener: uc.deps.Opener, signer: uc.deps.Signer}
 }
 
 // token lê o pedido, calcula as permissões no access e monta os claims.
@@ -115,25 +119,4 @@ func (uc *IssueClientCredentialsToken) token(ctx context.Context, tenant Tenant,
 		return domain.AccessToken{}, fmt.Errorf("emitindo token ao client %s: %w", client.ID, err)
 	}
 	return token, nil
-}
-
-// sign assina token com a chave que assina em now no tenant.
-func (uc *IssueClientCredentialsToken) sign(ctx context.Context, tenantID domain.TenantID, token domain.AccessToken, now time.Time) (string, error) {
-	keys, err := uc.deps.Keys.Keys(ctx, tenantID)
-	if err != nil {
-		return "", fmt.Errorf("lendo as chaves do tenant %s: %w", tenantID, err)
-	}
-	key, ok := domain.NewKeyRing(keys).Active(now)
-	if !ok {
-		return "", fmt.Errorf("assinando token no tenant %s: %w", tenantID, ErrSigningKeyNotFound)
-	}
-	private, err := uc.deps.Opener.Open(tenantID, key.ID, key.PrivateKey)
-	if err != nil {
-		return "", fmt.Errorf("decifrando a chave %s do tenant %s: %w", key.ID, tenantID, err)
-	}
-	signed, err := uc.deps.Signer.Sign(token, SignerKey{ID: key.ID, Algorithm: key.Algorithm, Private: private})
-	if err != nil {
-		return "", fmt.Errorf("assinando token com a chave %s: %w", key.ID, err)
-	}
-	return signed, nil
 }

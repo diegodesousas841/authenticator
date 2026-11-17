@@ -69,9 +69,10 @@ func (s *apiServer) frontend(method, path, body string) map[string]any {
 }
 
 // tenantWithUser cria pela administração o tenant acme, a API de billing, um
-// papel com invoices:read atribuído a ana, a SPA public e a primeira chave.
-// Devolve o ID de ana e o client_id da SPA.
-func (s *apiServer) tenantWithUser() (string, string) {
+// papel com invoices:read atribuído a ana, a SPA public, com refresh, e a
+// primeira chave. Devolve o ID de ana, o client_id da SPA e o caminho do
+// tenant na administração.
+func (s *apiServer) tenantWithUser() (string, string, string) {
 	s.t.Helper()
 	tenant := s.admin(http.MethodPost, "/admin/tenants", map[string]any{"slug": "acme", "name": "Acme"}, http.StatusCreated)
 	base := "/admin/tenants/" + tenant["id"].(string)
@@ -83,13 +84,13 @@ func (s *apiServer) tenantWithUser() (string, string) {
 	role := s.admin(http.MethodPost, base+"/access/roles", map[string]any{"name": "Leitura de faturas", "permissions": []any{read}}, http.StatusCreated)
 	user := s.admin(http.MethodPost, base+"/users", map[string]any{"email": "ana@acme.com", "name": "Ana", "password": anaPassword}, http.StatusCreated)
 	client := s.admin(http.MethodPost, base+"/clients", map[string]any{
-		"name": "SPA", "type": "public", "grant_types": []string{"authorization_code"}, "redirect_uris": []string{spaCallback},
+		"name": "SPA", "type": "public", "grant_types": []string{"authorization_code", "refresh_token"}, "redirect_uris": []string{spaCallback},
 		"allowed_scopes": []any{read, write}, "default_scopes": []any{read},
 	}, http.StatusCreated)
 	userID, clientID := user["id"].(string), client["id"].(string)
 	s.admin(http.MethodPut, base+"/access/roles/"+role["id"].(string)+"/subjects/user/"+userID, nil, http.StatusNoContent)
 	s.admin(http.MethodPost, base+"/keys", nil, http.StatusCreated)
-	return userID, clientID
+	return userID, clientID, base
 }
 
 func authorizeURL(clientID string) string {
@@ -127,7 +128,7 @@ func TestAuthorizationCodeLogsInAndIssuesTheUsersToken(t *testing.T) {
 	t.Parallel()
 
 	server := newAPIServer(t)
-	userID, clientID := server.tenantWithUser()
+	userID, clientID, _ := server.tenantWithUser()
 	nav := &browser{server: server, cookies: map[string]string{}}
 
 	login := expectAt(t, nav.visit(authorizeURL(clientID)), loginPage)

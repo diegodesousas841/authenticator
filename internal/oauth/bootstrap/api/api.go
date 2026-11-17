@@ -177,6 +177,9 @@ func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 	sessions := oauthpg.NewLoginSessions(d.DB)
 	codes := oauthpg.NewAuthorizationCodes(d.DB)
 	tokens := idgen.Tokens{}
+	refresh := oauthpg.NewRefreshTokens(d.DB)
+	clients := client.NewAuthenticator(c.Clients)
+	signer := jose.NewSigner()
 	authorize := application.AuthorizeDeps{
 		Tenants: resolver, Clients: directory, Permissions: permissions, Requests: requests, Sessions: sessions,
 		Consents: consents, Codes: codes, Tokens: tokens, IDs: ids, Clock: now, IssuerBase: cfg.IssuerBase, Frontend: cfg.Frontend,
@@ -188,12 +191,12 @@ func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 		ResolveIssuer: application.NewResolveIssuer(resolver, cfg.IssuerBase),
 		IssueClientCredentialsToken: application.NewIssueClientCredentialsToken(application.ClientCredentialsDeps{
 			Tenants:     resolver,
-			Clients:     client.NewAuthenticator(c.Clients),
+			Clients:     clients,
 			Permissions: permissions,
 			Keys:        keys,
 			IDs:         ids,
 			Opener:      cfg.Sealer,
-			Signer:      jose.NewSigner(),
+			Signer:      signer,
 			Clock:       now,
 			IssuerBase:  cfg.IssuerBase,
 		}),
@@ -204,8 +207,20 @@ func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 			Tokens: tokens, Clock: now, IssuerBase: cfg.IssuerBase,
 		}),
 		RedeemAuthorizationCode: application.NewRedeemAuthorizationCode(application.AuthorizationCodeDeps{
-			Tenants: resolver, Clients: client.NewAuthenticator(c.Clients), Directory: directory, Codes: codes,
-			Keys: keys, IDs: ids, Opener: cfg.Sealer, Signer: jose.NewSigner(), Clock: now, IssuerBase: cfg.IssuerBase,
+			Tenants: resolver, Clients: clients, Directory: directory, Codes: codes,
+			Keys: keys, IDs: ids, Opener: cfg.Sealer, Signer: signer, Clock: now, IssuerBase: cfg.IssuerBase,
+			Families: refresh, FamilyIDs: ids, Tokens: tokens,
+		}),
+		RefreshAccessToken: application.NewRefreshAccessToken(application.RefreshTokenDeps{
+			Tenants: resolver, Clients: clients, Directory: directory, Refresh: refresh, Permissions: permissions,
+			Keys: keys, IDs: ids, Opener: cfg.Sealer, Signer: signer, Tokens: tokens, Clock: now, IssuerBase: cfg.IssuerBase,
+		}),
+		RevokeToken: application.NewRevokeToken(application.RevokeTokenDeps{
+			Tenants: resolver, Clients: clients, Directory: directory, Refresh: refresh,
+		}),
+		IntrospectToken: application.NewIntrospectToken(application.IntrospectTokenDeps{
+			Tenants: resolver, Clients: clients, Refresh: refresh, Keys: keys, Verifier: jose.NewVerifier(),
+			Clock: now, IssuerBase: cfg.IssuerBase, Policy: cfg.policy,
 		}),
 	})
 	return []httpserver.Module{

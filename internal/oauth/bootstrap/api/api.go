@@ -5,8 +5,6 @@
 package api
 
 import (
-	"encoding/base64"
-	"errors"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -71,7 +69,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("ISSUER_BASE_URL inválido: %w", err)
 	}
-	sealer, err := loadSealer(getenv("KEY_ENCRYPTION_KEY"))
+	sealer, err := aesgcm.LoadSealer(getenv("KEY_ENCRYPTION_KEY"))
 	if err != nil {
 		return Config{}, err
 	}
@@ -129,22 +127,6 @@ func frontendOrigins(frontend application.FrontendURLs) []string {
 		}
 	}
 	return origins
-}
-
-// loadSealer monta a cifra com a chave mestra. Os erros nunca citam a chave.
-func loadSealer(encoded string) (aesgcm.Sealer, error) {
-	if encoded == "" {
-		return aesgcm.Sealer{}, errors.New("KEY_ENCRYPTION_KEY é obrigatório")
-	}
-	key, err := base64.StdEncoding.DecodeString(encoded)
-	if err != nil {
-		return aesgcm.Sealer{}, errors.New("KEY_ENCRYPTION_KEY precisa estar em base64")
-	}
-	sealer, err := aesgcm.NewSealer(key)
-	if err != nil {
-		return aesgcm.Sealer{}, fmt.Errorf("KEY_ENCRYPTION_KEY inválido: %w", err)
-	}
-	return sealer, nil
 }
 
 // Contexts são os casos de uso de outros contextos de que oauth precisa. O

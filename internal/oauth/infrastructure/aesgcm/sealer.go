@@ -6,6 +6,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
 
@@ -80,4 +81,21 @@ func (s Sealer) Open(tenantID domain.TenantID, id domain.KeyID, sealed domain.Se
 // additionalData prende o texto cifrado ao formato, ao tenant e à chave.
 func additionalData(tenantID domain.TenantID, id domain.KeyID) []byte {
 	return []byte(additionalDataPrefix + "|" + tenantID.String() + "|" + id.String())
+}
+
+// LoadSealer monta a cifra com a chave mestra da variável KEY_ENCRYPTION_KEY,
+// em base64. Os erros nunca citam a chave.
+func LoadSealer(encoded string) (Sealer, error) {
+	if encoded == "" {
+		return Sealer{}, errors.New("KEY_ENCRYPTION_KEY é obrigatório")
+	}
+	key, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return Sealer{}, errors.New("KEY_ENCRYPTION_KEY precisa estar em base64")
+	}
+	sealer, err := NewSealer(key)
+	if err != nil {
+		return Sealer{}, fmt.Errorf("KEY_ENCRYPTION_KEY inválido: %w", err)
+	}
+	return sealer, nil
 }

@@ -68,6 +68,10 @@ func TestDiscoveryAnnouncesTheIssuerAndItsEndpoints(t *testing.T) {
 		`"jwks_uri":"`+issuer+`/jwks.json","token_endpoint":"`+issuer+`/token","response_types_supported":["code"],`+
 		`"grant_types_supported":["authorization_code","client_credentials","refresh_token"],`+
 		`"token_endpoint_auth_methods_supported":["client_secret_basic","client_secret_post","none"],`+
+		`"revocation_endpoint":"`+issuer+`/revoke",`+
+		`"revocation_endpoint_auth_methods_supported":["client_secret_basic","client_secret_post","none"],`+
+		`"introspection_endpoint":"`+issuer+`/introspect",`+
+		`"introspection_endpoint_auth_methods_supported":["client_secret_basic","client_secret_post"],`+
 		`"code_challenge_methods_supported":["S256"],"authorization_response_iss_parameter_supported":true}`)
 	if got.Slug != "acme" {
 		t.Errorf("Slug = %q, quer acme", got.Slug)

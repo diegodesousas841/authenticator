@@ -111,14 +111,25 @@ Rotas públicas de cada tenant, abaixo de `/t/<slug>`, como `/jwks.json` e `/.we
 | Código | Status | Quando acontece |
 |---|---|---|
 | `invalid_request` | 400 | o corpo não é `application/x-www-form-urlencoded`, falta o `grant_type`, um parâmetro além do `resource` se repete, ou o client usou o Basic e mandou o segredo, ou outro `client_id`, no corpo |
-| `unsupported_grant_type` | 400 | o `grant_type` não é `client_credentials` nem `authorization_code` |
+| `unsupported_grant_type` | 400 | o `grant_type` não é `client_credentials`, `authorization_code` nem `refresh_token` |
 | `invalid_client` | 401 | falta o `client_id`, o client não existe, o segredo está errado ou vencido, um `public` pediu `client_credentials` ou um `confidential` veio sem segredo. Com o Basic, a resposta traz `WWW-Authenticate` |
 | `unauthorized_client` | 400 | o client não tem o grant pedido |
-| `invalid_grant` | 400 | o código não existe, já foi usado, venceu, é de outro client ou de outro `redirect_uri`, ou o `code_verifier` não confere |
-| `invalid_target` | 400 | o `resource` falta, se repete, não é uma URI absoluta sem fragmento ou não é o audience de uma API do tenant |
-| `invalid_scope` | 400 | o `scope` foge da sintaxe do RFC 6749, ou o token não teria nenhuma permissão: os papéis do client não dão nada do que foi pedido, ou do padrão quando o `scope` falta |
+| `invalid_grant` | 400 | o código não existe, já foi usado, venceu, é de outro client ou de outro `redirect_uri`, ou o `code_verifier` não confere; ou o refresh não existe, foi revogado, é de outro client, a família venceu, ou ele já foi usado, o que revoga a família inteira |
+| `invalid_target` | 400 | o `resource` falta, se repete, não é uma URI absoluta sem fragmento ou não é o audience de uma API do tenant; no refresh, ele pode faltar, mas, se vier, é a API da família |
+| `invalid_scope` | 400 | o `scope` foge da sintaxe do RFC 6749, ou o token não teria nenhuma permissão: os papéis do client não dão nada do que foi pedido, ou do padrão quando o `scope` falta; no refresh, o `scope` pede uma permissão fora da família, ou o usuário não tem mais nenhuma |
 | `tenant_not_found` | 404 | o slug não é de um tenant ativo |
 | `signing_key_not_found` | 503 | o tenant ainda não tem chave que assine; crie a primeira com `POST /admin/tenants/{id}/keys` |
+
+## Revogação e introspecção
+
+`POST /t/<slug>/revoke` (RFC 7009) e `POST /t/<slug>/introspect` (RFC 7662), abaixo do issuer, com o mesmo formulário e as mesmas formas de autenticar o client do `/token`. O `/revoke` responde 200 sem corpo, inclusive para um token desconhecido, de outro client ou malformado. O `/introspect` responde 200 com `{"active":false}` para todo token que não está ativo para o client.
+
+| Código | Status | Quando acontece |
+|---|---|---|
+| `invalid_request` | 400 | o corpo não é `application/x-www-form-urlencoded`, falta o `token`, um parâmetro se repete, ou o client usou duas formas de se autenticar |
+| `invalid_client` | 401 | falta o `client_id`, o client não existe, o segredo está errado ou vencido, um `confidential` veio sem segredo, ou um `public` chamou o `/introspect`. Com o Basic, a resposta traz `WWW-Authenticate` |
+| `unsupported_token_type` | 400 | o `/revoke` recebeu um access token, que é um JWT sem estado e só deixa de valer no `exp` |
+| `tenant_not_found` | 404 | o slug não é de um tenant ativo |
 
 ## Autorização
 

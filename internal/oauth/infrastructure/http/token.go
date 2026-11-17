@@ -46,6 +46,7 @@ func (h *Handlers) grants() map[domain.GrantType]grantHandler {
 	return map[domain.GrantType]grantHandler{
 		domain.GrantClientCredentials: h.clientCredentials,
 		domain.GrantAuthorizationCode: h.authorizationCode,
+		domain.GrantRefreshToken:      h.refreshToken,
 	}
 }
 
@@ -101,6 +102,23 @@ func (h *Handlers) authorizationCode(w http.ResponseWriter, r *http.Request, for
 		Code:         form.Get("code"),
 		RedirectURI:  form.Get("redirect_uri"),
 		CodeVerifier: form.Get("code_verifier"),
+	})
+	if err != nil {
+		h.tokenError(w, r, err, credentials)
+		return
+	}
+	h.respond.JSON(w, r, http.StatusOK, toTokenResponse(out))
+}
+
+// refreshToken troca o refresh pelo próximo access token e pelo próximo
+// refresh da família.
+func (h *Handlers) refreshToken(w http.ResponseWriter, r *http.Request, form url.Values, credentials presentedCredentials) {
+	out, err := h.uc.RefreshAccessToken.Execute(r.Context(), application.RefreshTokenInput{
+		Slug:         r.PathValue("slug"),
+		Credentials:  credentials.ClientCredentials,
+		RefreshToken: form.Get("refresh_token"),
+		Scope:        form.Get("scope"),
+		Resources:    form[resourceParam],
 	})
 	if err != nil {
 		h.tokenError(w, r, err, credentials)

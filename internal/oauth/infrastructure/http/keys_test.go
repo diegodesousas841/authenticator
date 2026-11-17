@@ -34,6 +34,7 @@ func unexpectedUseCases(t *testing.T) oauthhttp.UseCases {
 		ResolveIssuer:               unexpected[application.ResolveIssuerInput, application.ResolveIssuerOutput](t),
 		IssueClientCredentialsToken: unexpected[application.ClientCredentialsInput, application.TokenOutput](t),
 		RedeemAuthorizationCode:     unexpected[application.AuthorizationCodeInput, application.TokenOutput](t),
+		RefreshAccessToken:          unexpected[application.RefreshTokenInput, application.TokenOutput](t),
 		Authorize:                   unexpected[application.AuthorizeInput, application.AuthorizeOutput](t),
 		Resume:                      unexpected[application.ResumeInput, application.AuthorizeOutput](t),
 	}

@@ -56,14 +56,18 @@ type tokenResponse struct {
 	TokenType   string `json:"token_type"`
 	ExpiresIn   int64  `json:"expires_in"`
 	Scope       string `json:"scope"`
+	// RefreshToken só vem no token do usuário de um client com o grant
+	// refresh_token.
+	RefreshToken string `json:"refresh_token,omitempty"`
 }
 
 func toTokenResponse(out application.TokenOutput) tokenResponse {
 	return tokenResponse{
-		AccessToken: out.AccessToken,
-		TokenType:   out.TokenType,
-		ExpiresIn:   int64(out.ExpiresIn.Seconds()),
-		Scope:       out.Scope,
+		AccessToken:  out.AccessToken,
+		TokenType:    out.TokenType,
+		ExpiresIn:    int64(out.ExpiresIn.Seconds()),
+		Scope:        out.Scope,
+		RefreshToken: out.RefreshToken,
 	}
 }
 

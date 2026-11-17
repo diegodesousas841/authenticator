@@ -23,10 +23,11 @@ type UseCases struct {
 	ListKeys      UseCase[application.ListKeysInput, []application.KeyOutput]
 	PublishedKeys UseCase[application.PublishedKeysInput, application.PublishedKeysOutput]
 	ResolveIssuer UseCase[application.ResolveIssuerInput, application.ResolveIssuerOutput]
-	// IssueClientCredentialsToken e RedeemAuthorizationCode atendem o /token
-	// de cada grant.
+	// IssueClientCredentialsToken, RedeemAuthorizationCode e
+	// RefreshAccessToken atendem o /token de cada grant.
 	IssueClientCredentialsToken UseCase[application.ClientCredentialsInput, application.TokenOutput]
 	RedeemAuthorizationCode     UseCase[application.AuthorizationCodeInput, application.TokenOutput]
+	RefreshAccessToken          UseCase[application.RefreshTokenInput, application.TokenOutput]
 	// Authorize e Resume atendem o /authorize e a volta do navegador.
 	Authorize UseCase[application.AuthorizeInput, application.AuthorizeOutput]
 	Resume    UseCase[application.ResumeInput, application.AuthorizeOutput]
@@ -104,12 +105,14 @@ func (h *Handlers) Discovery(w http.ResponseWriter, r *http.Request) {
 	}
 	setCacheable(w)
 	h.respond.JSON(w, r, http.StatusOK, discoveryResponse{
-		Issuer:                            out.Issuer,
-		AuthorizationEndpoint:             out.Issuer + authorizePath,
-		JWKSURI:                           out.Issuer + jwksPath,
-		TokenEndpoint:                     out.Issuer + tokenPath,
-		ResponseTypesSupported:            []string{"code"},
-		GrantTypesSupported:               []string{string(domain.GrantAuthorizationCode), string(domain.GrantClientCredentials)},
+		Issuer:                 out.Issuer,
+		AuthorizationEndpoint:  out.Issuer + authorizePath,
+		JWKSURI:                out.Issuer + jwksPath,
+		TokenEndpoint:          out.Issuer + tokenPath,
+		ResponseTypesSupported: []string{"code"},
+		GrantTypesSupported: []string{
+			string(domain.GrantAuthorizationCode), string(domain.GrantClientCredentials), string(domain.GrantRefreshToken),
+		},
 		TokenEndpointAuthMethodsSupported: tokenAuthMethods,
 		CodeChallengeMethodsSupported:     []string{"S256"},
 		AuthorizationResponseISSParameter: true,

@@ -147,6 +147,15 @@ func (f *fakeRequests) FindByChallenge(_ context.Context, _ domain.TenantID, cha
 	return domain.AuthorizationRequest{}, domain.ErrAuthorizationRequestNotFound
 }
 
+func (f *fakeRequests) FindByVerifier(_ context.Context, _ domain.TenantID, verifier domain.TokenHash) (domain.AuthorizationRequest, error) {
+	for _, req := range f.byID {
+		if req.Verifier.Matches(verifier) {
+			return req, nil
+		}
+	}
+	return domain.AuthorizationRequest{}, domain.ErrAuthorizationRequestNotFound
+}
+
 func (f *fakeRequests) only(t *testing.T) domain.AuthorizationRequest {
 	t.Helper()
 	if len(f.byID) != 1 {
@@ -162,6 +171,11 @@ type fakeSessions struct {
 
 func newFakeSessions() *fakeSessions {
 	return &fakeSessions{byHash: map[domain.TokenHash]domain.LoginSession{}}
+}
+
+func (f *fakeSessions) Create(_ context.Context, session domain.LoginSession) error {
+	f.byHash[session.Hash] = session
+	return nil
 }
 
 func (f *fakeSessions) Find(_ context.Context, _ domain.TenantID, hash domain.TokenHash) (domain.LoginSession, error) {
@@ -202,6 +216,11 @@ func (f *fakeConsents) Find(_ context.Context, _ domain.TenantID, userID, client
 		return domain.Consent{}, application.ErrConsentNotFound
 	}
 	return consent, nil
+}
+
+func (f *fakeConsents) Save(_ context.Context, consent domain.Consent) error {
+	f.byKey[consentKey(consent.UserID, consent.ClientID, consent.Resource)] = consent
+	return nil
 }
 
 // approve registra que ana aprovou scope para a SPA em billing.

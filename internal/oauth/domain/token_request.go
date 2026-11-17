@@ -31,13 +31,12 @@ type GrantType string
 // GrantClientCredentials é o acesso da aplicação em nome dela mesma.
 const GrantClientCredentials GrantType = "client_credentials"
 
-// ParseGrantType valida o grant_type do pedido. O refresh_token da ADR 0007
-// entra quando o /token passar a emiti-lo.
+// ParseGrantType valida o grant_type do pedido.
 func ParseGrantType(raw string) (GrantType, error) {
 	switch grant := GrantType(raw); grant {
 	case "":
 		return "", fmt.Errorf("%w: grant_type ausente", ErrInvalidRequest)
-	case GrantClientCredentials, GrantAuthorizationCode:
+	case GrantClientCredentials, GrantAuthorizationCode, GrantRefreshToken:
 		return grant, nil
 	default:
 		return "", fmt.Errorf("%w: %q", ErrUnsupportedGrantType, raw)
@@ -108,6 +107,12 @@ func isScopeToken(token string) bool {
 // Tokens devolve os tokens em ordem alfabética, ou nil num scope vazio.
 func (s Scope) Tokens() []string {
 	return slices.Clone(s.tokens)
+}
+
+// has diz se token está no scope.
+func (s Scope) has(token string) bool {
+	_, found := slices.BinarySearch(s.tokens, token)
+	return found
 }
 
 // IsEmpty diz se o scope não tem nenhum token.

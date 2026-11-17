@@ -138,6 +138,15 @@ func (f *fakeRequests) Complete(_ context.Context, _ domain.TenantID, id domain.
 	return nil
 }
 
+func (f *fakeRequests) FindByChallenge(_ context.Context, _ domain.TenantID, challenge domain.TokenHash) (domain.AuthorizationRequest, error) {
+	for _, req := range f.byID {
+		if req.Challenge.Matches(challenge) {
+			return req, nil
+		}
+	}
+	return domain.AuthorizationRequest{}, domain.ErrAuthorizationRequestNotFound
+}
+
 func (f *fakeRequests) only(t *testing.T) domain.AuthorizationRequest {
 	t.Helper()
 	if len(f.byID) != 1 {

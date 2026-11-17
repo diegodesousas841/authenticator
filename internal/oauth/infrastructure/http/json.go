@@ -40,6 +40,7 @@ type discoveryResponse struct {
 	Issuer                            string   `json:"issuer"`
 	AuthorizationEndpoint             string   `json:"authorization_endpoint"`
 	JWKSURI                           string   `json:"jwks_uri"`
+	UserinfoEndpoint                  string   `json:"userinfo_endpoint"`
 	TokenEndpoint                     string   `json:"token_endpoint"`
 	ResponseTypesSupported            []string `json:"response_types_supported"`
 	GrantTypesSupported               []string `json:"grant_types_supported"`
@@ -91,6 +92,8 @@ var errorStatuses = []httpserver.ErrorStatus{
 	{Err: application.ErrKeyRotationConflict, Status: http.StatusConflict},
 	{Err: application.ErrInvalidClient, Status: http.StatusUnauthorized},
 	{Err: application.ErrSigningKeyNotFound, Status: http.StatusServiceUnavailable},
+	{Err: application.ErrInvalidToken, Status: http.StatusUnauthorized},
+	{Err: application.ErrInsufficientScope, Status: http.StatusForbidden},
 }
 
 // browserErrorStatuses são os erros das rotas que o navegador visita e da API

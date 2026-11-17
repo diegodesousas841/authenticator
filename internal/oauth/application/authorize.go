@@ -36,6 +36,7 @@ type AuthorizeInput struct {
 	CodeChallenge       string
 	CodeChallengeMethod string
 	Resources           []string
+	Nonce               string
 	Session             string
 }
 
@@ -102,7 +103,7 @@ func (uc *Authorize) Execute(ctx context.Context, in AuthorizeInput) (AuthorizeO
 		return back.fail(err)
 	}
 	back.state = state
-	params, err := parseAuthorizationParams(in, client, redirect, state)
+	params, err := parseAuthorizationParams(in, client, redirect, state, uc.flow.deps.IssuerBase.ForTenant(tenant.Slug))
 	if err != nil {
 		return back.fail(err)
 	}
@@ -128,7 +129,11 @@ func (uc *Authorize) Execute(ctx context.Context, in AuthorizeInput) (AuthorizeO
 	return out, nil
 }
 
-func parseAuthorizationParams(in AuthorizeInput, client ClientInfo, redirect domain.RedirectURI, state domain.State) (domain.AuthorizationParams, error) {
+// parseAuthorizationParams valida o pedido. Com openid, o resource pode faltar,
+// e o token fica para o próprio issuer.
+func parseAuthorizationParams(
+	in AuthorizeInput, client ClientInfo, redirect domain.RedirectURI, state domain.State, issuer domain.Issuer,
+) (domain.AuthorizationParams, error) {
 	if err := domain.RequireGrant(client.GrantTypes, domain.GrantAuthorizationCode); err != nil {
 		return domain.AuthorizationParams{}, err
 	}
@@ -139,16 +144,20 @@ func parseAuthorizationParams(in AuthorizeInput, client ClientInfo, redirect dom
 	if err != nil {
 		return domain.AuthorizationParams{}, err
 	}
-	resource, err := domain.ParseResource(in.Resources)
-	if err != nil {
-		return domain.AuthorizationParams{}, err
-	}
 	scope, err := domain.ParseScope(in.Scope)
 	if err != nil {
 		return domain.AuthorizationParams{}, err
 	}
+	resource, err := domain.ChooseResource(in.Resources, scope, issuer)
+	if err != nil {
+		return domain.AuthorizationParams{}, err
+	}
+	nonce, err := domain.ParseNonce(in.Nonce)
+	if err != nil {
+		return domain.AuthorizationParams{}, err
+	}
 	return domain.AuthorizationParams{
-		ClientID: client.ID, RedirectURI: redirect, Scope: scope, Resource: resource, State: state, CodeChallenge: challenge,
+		ClientID: client.ID, RedirectURI: redirect, Scope: scope, Resource: resource, State: state, CodeChallenge: challenge, Nonce: nonce,
 	}, nil
 }
 
@@ -198,10 +207,7 @@ func (f authorization) advance(
 	}
 
 	back := f.back(tenant, req.Params.RedirectURI, req.Params.State)
-	granted, err := f.deps.Permissions.ResolveForUser(ctx, UserPermissionsRequest{
-		TenantID: req.TenantID, Audience: req.Params.Resource, UserID: req.UserID, Requested: req.Params.Scope,
-		Defaults: client.DefaultScopes, Allowed: client.AllowedScopes,
-	})
+	granted, err := f.grant(ctx, tenant, client, req)
 	if err == nil && granted.IsEmpty() {
 		err = fmt.Errorf("%w: nenhuma permissão de %s em %s", domain.ErrInvalidScope, req.UserID, req.Params.Resource)
 	}
@@ -229,6 +235,25 @@ func (f authorization) advance(
 		return AuthorizeOutput{}, err
 	}
 	return AuthorizeOutput{RedirectTo: frontendURL(f.deps.Frontend.Consent, consentChallengeParam, challenge, tenant.Slug)}, nil
+}
+
+// grant calcula o que o token leva: as permissões do usuário na API, se o
+// token é de uma API, e os scopes do OIDC pedidos. Os scopes do OIDC não
+// contam como pedido ao access, para que um login com openid ainda receba as
+// permissões padrão do client.
+func (f authorization) grant(ctx context.Context, tenant Tenant, client ClientInfo, req *domain.AuthorizationRequest) (domain.Scope, error) {
+	identity := req.Params.Scope.Identity()
+	if req.Params.Resource == f.deps.IssuerBase.ForTenant(tenant.Slug).AsResource() {
+		return identity, nil
+	}
+	permissions, err := f.deps.Permissions.ResolveForUser(ctx, UserPermissionsRequest{
+		TenantID: req.TenantID, Audience: req.Params.Resource, UserID: req.UserID, Requested: req.Params.Scope.Permissions(),
+		Defaults: client.DefaultScopes, Allowed: client.AllowedScopes,
+	})
+	if err != nil {
+		return domain.Scope{}, err
+	}
+	return permissions.Union(identity), nil
 }
 
 // issueCode termina o pedido com o código. O pedido é apagado antes de o

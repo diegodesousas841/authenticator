@@ -42,6 +42,15 @@ func (IDs) NewRequestID() (domain.RequestID, error) {
 	return id, nil
 }
 
+// NewFamilyID devolve um ID novo de família de refresh.
+func (IDs) NewFamilyID() (domain.FamilyID, error) {
+	id, err := domain.ParseFamilyID(uuid.NewV7().String())
+	if err != nil {
+		return domain.FamilyID{}, fmt.Errorf("gerando ID de família de refresh: %w", err)
+	}
+	return id, nil
+}
+
 // opaqueTokenBytes são os 256 bits aleatórios de um token opaco (veja ADR
 // 0010).
 const opaqueTokenBytes = 32

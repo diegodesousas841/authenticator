@@ -54,6 +54,19 @@ func TestNewRequestIDGeneratesDistinctIDs(t *testing.T) {
 	}
 }
 
+func TestNewFamilyIDGeneratesDistinctIDs(t *testing.T) {
+	t.Parallel()
+
+	first, err := idgen.IDs{}.NewFamilyID()
+	if err != nil {
+		t.Fatalf("NewFamilyID: %v", err)
+	}
+	second, err := idgen.IDs{}.NewFamilyID()
+	if err != nil || first == second {
+		t.Errorf("NewFamilyID = %s e %s, %v; quer IDs distintos", first, second, err)
+	}
+}
+
 func TestNewOpaqueTokenGeneratesDistinctTokens(t *testing.T) {
 	t.Parallel()
 

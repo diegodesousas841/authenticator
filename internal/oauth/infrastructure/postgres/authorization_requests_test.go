@@ -55,7 +55,13 @@ func mustParams(t *testing.T) domain.AuthorizationParams {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return domain.AuthorizationParams{ClientID: spaID, RedirectURI: redirect, Scope: scope, Resource: resource, State: state, CodeChallenge: challenge}
+	nonce, err := domain.ParseNonce("n-0S6 x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return domain.AuthorizationParams{
+		ClientID: spaID, RedirectURI: redirect, Scope: scope, Resource: resource, State: state, CodeChallenge: challenge, Nonce: nonce,
+	}
 }
 
 // newRequest é um pedido do tenant que espera o login com o desafio de '2'.

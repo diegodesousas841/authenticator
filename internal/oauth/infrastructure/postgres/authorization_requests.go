@@ -14,7 +14,7 @@ import (
 
 // requestColumns são as colunas lidas por scanRequest, nesta ordem.
 const requestColumns = `tenant_id::text, id::text, client_id::text, redirect_uri, scope, resource, state, code_challenge,
-	binding_hash, stage, challenge_hash, verifier_hash, user_id::text, auth_time, granted_scope, consented, created_at, expires_at`
+	binding_hash, stage, challenge_hash, verifier_hash, user_id::text, auth_time, granted_scope, consented, created_at, expires_at, nonce`
 
 // AuthorizationRequests implementa as portas de pedidos de autorização:
 // application.RequestSaver, application.PendingRequests e
@@ -38,12 +38,12 @@ func (r *AuthorizationRequests) Create(ctx context.Context, req domain.Authoriza
 		}
 		_, err := tx.Exec(ctx,
 			`INSERT INTO authorization_requests (tenant_id, id, client_id, redirect_uri, scope, resource, state, code_challenge,
-			   binding_hash, stage, challenge_hash, verifier_hash, user_id, auth_time, granted_scope, consented, created_at, expires_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+			   binding_hash, stage, challenge_hash, verifier_hash, user_id, auth_time, granted_scope, consented, created_at, expires_at, nonce)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
 			req.TenantID.String(), req.ID.String(), req.Params.ClientID, req.Params.RedirectURI.String(), req.Params.Scope.String(),
 			req.Params.Resource.String(), req.Params.State.String(), req.Params.CodeChallenge.String(), req.Binding.Bytes(),
 			string(req.Stage), nullableHash(req.Challenge), nullableHash(req.Verifier), nullableText(req.UserID),
-			nullableTime(req.AuthTime), req.Granted.String(), req.Consented, req.CreatedAt, req.ExpiresAt,
+			nullableTime(req.AuthTime), req.Granted.String(), req.Consented, req.CreatedAt, req.ExpiresAt, req.Params.Nonce.String(),
 		)
 		return err
 	})
@@ -132,13 +132,13 @@ func (r *AuthorizationRequests) Complete(ctx context.Context, tenantID domain.Te
 // scanRequest lê as colunas de requestColumns e as valida pelo domínio, para
 // que um dado corrompido no banco vire erro em vez de pedido inválido.
 func scanRequest(row pgx.Row) (domain.AuthorizationRequest, error) {
-	var rawTenant, rawID, clientID, rawRedirect, rawScope, rawResource, rawState, rawChallenge, stage, rawGranted string
+	var rawTenant, rawID, clientID, rawRedirect, rawScope, rawResource, rawState, rawChallenge, stage, rawGranted, rawNonce string
 	var binding, challenge, verifier []byte
 	var userID *string
 	var authTime *time.Time
 	var req domain.AuthorizationRequest
 	if err := row.Scan(&rawTenant, &rawID, &clientID, &rawRedirect, &rawScope, &rawResource, &rawState, &rawChallenge,
-		&binding, &stage, &challenge, &verifier, &userID, &authTime, &rawGranted, &req.Consented, &req.CreatedAt, &req.ExpiresAt); err != nil {
+		&binding, &stage, &challenge, &verifier, &userID, &authTime, &rawGranted, &req.Consented, &req.CreatedAt, &req.ExpiresAt, &rawNonce); err != nil {
 		return domain.AuthorizationRequest{}, err
 	}
 
@@ -149,7 +149,7 @@ func scanRequest(row pgx.Row) (domain.AuthorizationRequest, error) {
 	if req.ID, err = domain.ParseRequestID(rawID); err != nil {
 		return domain.AuthorizationRequest{}, err
 	}
-	if req.Params, err = parseParams(clientID, rawRedirect, rawScope, rawResource, rawState, rawChallenge); err != nil {
+	if req.Params, err = parseParams(clientID, rawRedirect, rawScope, rawResource, rawState, rawChallenge, rawNonce); err != nil {
 		return domain.AuthorizationRequest{}, err
 	}
 	if req.Binding, err = domain.ParseTokenHash(binding); err != nil {
@@ -176,7 +176,7 @@ func scanRequest(row pgx.Row) (domain.AuthorizationRequest, error) {
 }
 
 // parseParams revalida os parâmetros gravados do /authorize.
-func parseParams(clientID, rawRedirect, rawScope, rawResource, rawState, rawChallenge string) (domain.AuthorizationParams, error) {
+func parseParams(clientID, rawRedirect, rawScope, rawResource, rawState, rawChallenge, rawNonce string) (domain.AuthorizationParams, error) {
 	redirect, err := domain.MatchRedirectURI([]string{rawRedirect}, rawRedirect)
 	if err != nil {
 		return domain.AuthorizationParams{}, err
@@ -197,8 +197,12 @@ func parseParams(clientID, rawRedirect, rawScope, rawResource, rawState, rawChal
 	if err != nil {
 		return domain.AuthorizationParams{}, err
 	}
+	nonce, err := domain.ParseNonce(rawNonce)
+	if err != nil {
+		return domain.AuthorizationParams{}, err
+	}
 	return domain.AuthorizationParams{
-		ClientID: clientID, RedirectURI: redirect, Scope: scope, Resource: resource, State: state, CodeChallenge: challenge,
+		ClientID: clientID, RedirectURI: redirect, Scope: scope, Resource: resource, State: state, CodeChallenge: challenge, Nonce: nonce,
 	}, nil
 }
 

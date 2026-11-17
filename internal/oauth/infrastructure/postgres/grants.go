@@ -129,10 +129,11 @@ func (r *AuthorizationCodes) Create(ctx context.Context, code domain.Authorizati
 			return err
 		}
 		_, err := tx.Exec(ctx,
-			`INSERT INTO authorization_codes (tenant_id, hash, client_id, user_id, redirect_uri, resource, scope, code_challenge, auth_time, expires_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			`INSERT INTO authorization_codes
+			   (tenant_id, hash, client_id, user_id, redirect_uri, resource, scope, code_challenge, auth_time, expires_at, nonce)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 			code.TenantID.String(), code.Hash.Bytes(), code.ClientID, code.UserID, code.RedirectURI.String(), code.Resource.String(),
-			code.Scope.String(), code.CodeChallenge.String(), code.AuthTime, code.ExpiresAt)
+			code.Scope.String(), code.CodeChallenge.String(), code.AuthTime, code.ExpiresAt, code.Nonce.String())
 		return err
 	})
 	if err != nil {
@@ -146,13 +147,13 @@ func (r *AuthorizationCodes) Create(ctx context.Context, code domain.Authorizati
 // ele não existe ou já foi usado.
 func (r *AuthorizationCodes) Consume(ctx context.Context, tenantID domain.TenantID, hash domain.TokenHash) (domain.AuthorizationCode, error) {
 	code := domain.AuthorizationCode{TenantID: tenantID, Hash: hash}
-	var rawRedirect, rawResource, rawScope, rawChallenge string
+	var rawRedirect, rawResource, rawScope, rawChallenge, rawNonce string
 	err := postgres.InTenant(ctx, r.pool, tenantID.String(), func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx,
 			`DELETE FROM authorization_codes WHERE tenant_id = $1 AND hash = $2
-			 RETURNING client_id::text, user_id::text, redirect_uri, resource, scope, code_challenge, auth_time, expires_at`,
+			 RETURNING client_id::text, user_id::text, redirect_uri, resource, scope, code_challenge, auth_time, expires_at, nonce`,
 			tenantID.String(), hash.Bytes()).Scan(&code.ClientID, &code.UserID, &rawRedirect, &rawResource, &rawScope, &rawChallenge,
-			&code.AuthTime, &code.ExpiresAt)
+			&code.AuthTime, &code.ExpiresAt, &rawNonce)
 	})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -160,11 +161,12 @@ func (r *AuthorizationCodes) Consume(ctx context.Context, tenantID domain.Tenant
 	case err != nil:
 		return domain.AuthorizationCode{}, fmt.Errorf("resgatando código do tenant %s: %w", tenantID, err)
 	}
-	params, err := parseParams(code.ClientID, rawRedirect, rawScope, rawResource, "", rawChallenge)
+	params, err := parseParams(code.ClientID, rawRedirect, rawScope, rawResource, "", rawChallenge, rawNonce)
 	if err != nil {
 		return domain.AuthorizationCode{}, fmt.Errorf("lendo código do tenant %s: %w", tenantID, err)
 	}
 	code.RedirectURI, code.Resource, code.Scope, code.CodeChallenge = params.RedirectURI, params.Resource, params.Scope, params.CodeChallenge
+	code.Nonce = params.Nonce
 	code.AuthTime, code.ExpiresAt = code.AuthTime.UTC(), code.ExpiresAt.UTC()
 	return code, nil
 }

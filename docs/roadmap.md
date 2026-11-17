@@ -71,6 +71,13 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 - **Limpeza sem worker** (decidido na stack 7): pedidos, sessões e códigos vencidos são apagados a cada linha nova do mesmo tenant.
 - **Um hasher de senhas por processo** (decidido na stack 7): o cadastro de usuários e o login do frontend dividem o mesmo argon2 e o mesmo limite de hashes simultâneos.
 
+- **Refresh só para o usuário** (decidido na stack 8): o refresh token sai na troca do código, e só para o client que tem o grant `refresh_token`. O `client_credentials` não recebe refresh (RFC 6749, seção 4.4.3), porque o client já pode pedir outro token com as credenciais.
+- **Família de refresh com vida absoluta** (decidido na stack 8): a troca do código abre uma família que vive 30 dias, e a rotação não estende esse prazo. Depois dele, o client volta ao `/authorize`, onde a sessão de 12 horas pode evitar a senha.
+- **Rotação sem período de graça** (decidido na stack 8): cada uso troca o refresh por um novo, e o antigo fica gravado como usado. Apresentar um refresh já usado, inclusive em duas trocas concorrentes do mesmo, revoga a família inteira e responde `invalid_grant`.
+- **Permissões recalculadas no refresh** (decidido na stack 8): o access token novo leva só as permissões da família que o usuário ainda tem, porque uma mudança de papel vale no próximo token (ADR 0006). O `scope` do pedido só pode reduzir as da família, e o `resource`, se vier, precisa ser o da família. Se não sobra nenhuma permissão, a resposta é `invalid_scope` e o refresh não é gasto.
+- **`/revoke` só para refresh tokens** (decidido na stack 8): o client revoga a família de um refresh dele; um public se identifica só pelo `client_id`. Um token desconhecido, de outro client ou malformado responde 200 sem fazer nada (RFC 7009, seção 2.2). O access token é um JWT de 10 minutos sem estado, e revogá-lo responde `unsupported_token_type`.
+- **`/introspect` só para clients confidential** (decidido na stack 8): um refresh token só aparece ativo para o client dono dele. Um access token aparece ativo para qualquer client confidential do tenant se a assinatura, o `iss` e o `exp` conferem; revogar a família não o desativa antes do `exp`.
+
 ## Pontos em aberto
 
 Decidir antes da stack indicada:

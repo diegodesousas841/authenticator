@@ -44,7 +44,7 @@ Depois da stack 10, a suíte de conformidade da OpenID Foundation (Basic OP) rod
 
 ## Decisões tomadas
 
-- **API admin sem autenticação até a stack 10** (decidido na stack 1): as rotas `/admin/...` ficam abertas e só podem ser expostas em rede interna, até passarem a exigir os tokens do próprio authenticator.
+- **API admin sem autenticação até a stack 10** (decidido na stack 1, substituído na stack 10 pela [ADR 0011](adr/0011-api-admin-com-tokens-do-tenant-de-sistema.md)): as rotas `/admin/...` ficavam abertas e só podiam ser expostas em rede interna.
 - **Segredo de client como SHA-256, com rotação em período de graça** (decidido antes da stack 3): veja a [ADR 0008](adr/0008-segredo-de-client.md).
 - **Scopes dos clients na stack 4** (decidido antes da stack 3): os scopes permitidos e o conjunto padrão de cada client apontam para permissões de APIs, e entram junto com elas, quando dá para validar que existem.
 - **Redirect URI de loopback aceita qualquer porta** (anotado antes da stack 3, vale para a stack 7): o RFC 8252 exige isso para apps nativos, uma exceção à comparação exata da ADR 0007.

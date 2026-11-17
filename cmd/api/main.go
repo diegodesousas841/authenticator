@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -135,14 +136,31 @@ func modules(ctx context.Context, deps app.Deps, cfg config) ([]httpserver.Modul
 		clientapi.Module(deps, accessapi.PermissionChecker(deps)),
 		accessapi.Module(deps, accessapi.Subjects{Users: identityapi.UserFinder(deps), Clients: clientapi.ClientFinder(deps)}),
 	}
-	return append(mods, oauthapi.Modules(deps, cfg.OAuth, oauthapi.Contexts{
+	mods = append(mods, oauthapi.Modules(deps, cfg.OAuth, oauthapi.Contexts{
 		Tenants:      tenantapi.SlugResolver(deps),
 		Clients:      clientapi.ClientAuthenticator(deps),
 		Permissions:  accessapi.PermissionResolver(deps),
 		ClientLookup: clientapi.ClientFinder(deps),
 		Users:        users,
 		Profiles:     identityapi.UserFinder(deps),
-	})...), nil
+	})...)
+	return guardAdmin(oauthapi.AdminGuard(deps, cfg.OAuth, tenantapi.SlugResolver(deps)), mods), nil
+}
+
+// adminPrefix é onde ficam as rotas de administração de todos os contextos.
+const adminPrefix = "/admin/"
+
+// guardAdmin põe guard na frente de todo módulo montado abaixo de adminPrefix:
+// a administração só responde a quem tem o token da API admin (veja ADR 0011).
+func guardAdmin(guard func(http.Handler) http.Handler, mods []httpserver.Module) []httpserver.Module {
+	guarded := make([]httpserver.Module, 0, len(mods))
+	for _, m := range mods {
+		if strings.HasPrefix(m.Prefix+"/", adminPrefix) {
+			m.Handler = guard(m.Handler)
+		}
+		guarded = append(guarded, m)
+	}
+	return guarded
 }
 
 // newRouter monta as rotas do entrypoint. Cada contexto entra como um módulo,

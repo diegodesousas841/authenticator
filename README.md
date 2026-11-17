@@ -70,6 +70,23 @@ O `cmd/api` também exige quatro variáveis do contexto oauth (veja as ADRs [000
 
 Os prazos da rotação de chaves, `SIGNING_KEY_ACTIVATION_DELAY` e `SIGNING_KEY_RETENTION`, são opcionais. O [roadmap](docs/roadmap.md#decisões-tomadas) explica os dois.
 
+### Primeiro administrador
+
+Toda rota `/admin/...` exige `Authorization: Bearer` com um access token do tenant de sistema para a API admin, com a permissão `admin:manage` (veja a [ADR 0011](docs/adr/0011-api-admin-com-tokens-do-tenant-de-sistema.md)). Num banco novo, depois do `make migrate`, crie o tenant de sistema e o primeiro administrador uma única vez:
+
+```sh
+ADMIN_PASSWORD='uma-senha-longa-de-verdade' make run CMD=admin ARGS="bootstrap -email root@acme.com -name Root"
+```
+
+O comando imprime o `client_id` e o `client_secret` do client `Automação`, que só aparecem ali. Com eles, peça o primeiro token:
+
+```sh
+curl -u "$CLIENT_ID:$CLIENT_SECRET" -d grant_type=client_credentials \
+  -d resource=https://authenticator/admin http://localhost:8080/t/system/token
+```
+
+O `cmd/admin` usa o `DATABASE_URL`, a `KEY_ENCRYPTION_KEY` e as variáveis do argon2 do `cmd/api`. `ADMIN_TENANT_SLUG` (padrão `system`) e `ADMIN_AUDIENCE` (padrão `https://authenticator/admin`) são opcionais, mas precisam ser os mesmos nos dois.
+
 O papel `authenticator_app` nasce do `.devcontainer/postgres/app-role.sql`, que o Postgres só roda quando o volume é criado. Num volume anterior a ele, rode `make clean` uma vez. Fora do compose, a infraestrutura cria o papel antes da primeira migração.
 
 As regras de trabalho (branches, tamanho de PR, stacks, arquitetura, ferramentas e travas) estão no [`AGENTS.md`](AGENTS.md). Ele é a fonte da verdade para pessoas e agentes.
@@ -81,6 +98,7 @@ As regras de trabalho (branches, tamanho de PR, stacks, arquitetura, ferramentas
 .devcontainer/      Dockerfile do ambiente
 .github/            CI, Dependabot e template de PR
 cmd/api/            entrypoint do servidor HTTP (placeholder); cada entrypoint tem seu cmd/<nome>
+cmd/admin/          entrypoint da administração do processo (bootstrap do tenant de sistema)
 cmd/migrate/        entrypoint das migrações do banco (up, down, status, create)
 docs/adr/           decisões de arquitetura (ADRs)
 internal/           código da aplicação: <contexto>/{domain,application,infrastructure} e platform/

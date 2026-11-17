@@ -115,7 +115,9 @@ func TestRouterMountsModules(t *testing.T) {
 // As rotas de usuário e de client ficam sob o prefixo das de tenant: cada
 // requisição tem de chegar ao módulo certo. Os corpos são recusados antes do
 // banco.
-func TestModulesServeTenantUserAndClientRoutesTogether(t *testing.T) {
+// Toda rota de administração, de qualquer contexto, fica atrás do token da API
+// admin: sem ele, a resposta é 401 antes do banco.
+func TestModulesGuardEveryAdminRoute(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := loadConfig(env(map[string]string{"DATABASE_URL": testDatabaseURL}))
@@ -128,21 +130,12 @@ func TestModulesServeTenantUserAndClientRoutesTogether(t *testing.T) {
 	}
 	router := newRouter(pingFunc(failingPing), mods...)
 
-	tests := []struct{ target, body string }{
-		// Só a rota de usuários recusa slug como campo desconhecido; a de
-		// tenants nem tem POST nesse caminho.
-		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/users", `{"slug":"acme"}`},
-		// Só a rota de clients recusa email; a de usuários o aceitaria.
-		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/clients", `{"email":"ana@acme.com"}`},
-		{"/admin/tenants", "{"},
-		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/access/apis", "{"},
-		{"/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02/access/roles", "{"},
-	}
-	for _, tt := range tests {
+	tenant := "/admin/tenants/7c1d9e44-2f5b-4c8e-b1a7-3e9d5f2a6b02"
+	for _, target := range []string{"/admin/tenants", tenant + "/users", tenant + "/clients", tenant + "/access/apis", tenant + "/access/roles", tenant + "/keys"} {
 		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, tt.target, strings.NewReader(tt.body)))
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid_json") {
-			t.Errorf("POST %s = %d %s, quer 400 invalid_json", tt.target, rec.Code, rec.Body)
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, target, strings.NewReader("{")))
+		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "invalid_token") {
+			t.Errorf("POST %s = %d %s, quer 401 invalid_token", target, rec.Code, rec.Body)
 		}
 	}
 }
@@ -194,8 +187,8 @@ func TestLoadConfigRequiresOAuthConfig(t *testing.T) {
 	}
 }
 
-// As rotas de oauth recusam o tenant antes do banco: o ID malformado na
-// administração, e o slug inválido no issuer, que o contexto tenant recusa.
+// As rotas do issuer recusam o slug inválido antes do banco: o contexto tenant
+// o recusa.
 func TestModulesServeOAuthRoutes(t *testing.T) {
 	t.Parallel()
 
@@ -210,8 +203,6 @@ func TestModulesServeOAuthRoutes(t *testing.T) {
 	router := newRouter(pingFunc(failingPing), mods...)
 
 	for _, req := range []*http.Request{
-		httptest.NewRequest(http.MethodPost, "/admin/tenants/acme/keys", http.NoBody),
-		httptest.NewRequest(http.MethodGet, "/admin/tenants/acme/keys", http.NoBody),
 		httptest.NewRequest(http.MethodGet, "/t/A/jwks.json", http.NoBody),
 		httptest.NewRequest(http.MethodGet, "/t/A/.well-known/openid-configuration", http.NoBody),
 		tokenRequest(),

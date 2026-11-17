@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	oauthapp "github.com/diegodesousas841/authenticator/internal/oauth/application"
 	"github.com/diegodesousas841/authenticator/internal/platform/app"
 	"github.com/diegodesousas841/authenticator/internal/platform/postgres"
 	"github.com/diegodesousas841/authenticator/internal/platform/postgres/migrate"
@@ -29,6 +30,9 @@ const billingAudience = "https://billing.acme.com"
 type apiServer struct {
 	t      *testing.T
 	router http.Handler
+	// adminToken é o token do client de automação do tenant de sistema, que
+	// abre a administração.
+	adminToken string
 }
 
 func newAPIServer(t *testing.T) *apiServer {
@@ -62,7 +66,10 @@ func newAPIServer(t *testing.T) *apiServer {
 	if err != nil {
 		t.Fatalf("modules: %v", err)
 	}
-	return &apiServer{t: t, router: newRouter(pool, mods...)}
+	server := &apiServer{t: t, router: newRouter(pool, mods...)}
+	root := bootstrapSystem(t, pool)
+	server.adminToken = server.clientToken(oauthapp.DefaultAdminTenantSlug, root.ClientID, root.ClientSecret, oauthapp.DefaultAdminAudience)
+	return server
 }
 
 // admin faz uma chamada JSON à administração, confere o status e devolve o
@@ -75,8 +82,10 @@ func (s *apiServer) admin(method, path string, body any, status int) map[string]
 			s.t.Fatal(err)
 		}
 	}
+	r := httptest.NewRequest(method, path, &payload)
+	r.Header.Set("Authorization", "Bearer "+s.adminToken)
 	rec := httptest.NewRecorder()
-	s.router.ServeHTTP(rec, httptest.NewRequest(method, path, &payload))
+	s.router.ServeHTTP(rec, r)
 	if rec.Code != status {
 		s.t.Fatalf("%s %s = %d %s, quer %d", method, path, rec.Code, rec.Body, status)
 	}

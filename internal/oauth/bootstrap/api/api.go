@@ -6,6 +6,7 @@ package api
 
 import (
 	"fmt"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -51,7 +52,11 @@ type Config struct {
 	// Frontend são as páginas de login e consentimento do frontend externo
 	// (veja ADR 0010).
 	Frontend application.FrontendURLs
-	policy   domain.RotationPolicy
+	// AdminTenantSlug e AdminAudience são o tenant de sistema e a API admin,
+	// cujos tokens abrem a administração (veja ADR 0011).
+	AdminTenantSlug string
+	AdminAudience   string
+	policy          domain.RotationPolicy
 }
 
 // LoadConfig lê a configuração das variáveis de ambiente:
@@ -63,7 +68,10 @@ type Config struct {
 //   - SIGNING_KEY_RETENTION, padrão DefaultRetentionPeriod, de pelo menos a
 //     vida de um token;
 //   - LOGIN_UI_URL e CONSENT_UI_URL, obrigatórias: as páginas do frontend,
-//     https, ou http só no loopback.
+//     https, ou http só no loopback;
+//   - ADMIN_TENANT_SLUG e ADMIN_AUDIENCE, o tenant de sistema e a API admin,
+//     padrão application.DefaultAdminTenantSlug e
+//     application.DefaultAdminAudience, os mesmos do cmd/admin.
 func LoadConfig(getenv func(string) string) (Config, error) {
 	base, err := domain.ParseIssuerBase(getenv("ISSUER_BASE_URL"))
 	if err != nil {
@@ -95,6 +103,13 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 	}
 	if cfg.Frontend.Consent, err = parseFrontendURL("CONSENT_UI_URL", getenv("CONSENT_UI_URL")); err != nil {
 		return Config{}, err
+	}
+	cfg.AdminTenantSlug, cfg.AdminAudience = application.DefaultAdminTenantSlug, application.DefaultAdminAudience
+	if slug := getenv("ADMIN_TENANT_SLUG"); slug != "" {
+		cfg.AdminTenantSlug = slug
+	}
+	if audience := getenv("ADMIN_AUDIENCE"); audience != "" {
+		cfg.AdminAudience = audience
 	}
 	return cfg, nil
 }
@@ -215,4 +230,14 @@ func Modules(d app.Deps, cfg Config, c Contexts) []httpserver.Module {
 		{Prefix: oauthhttp.AdminPrefix, Handler: oauthhttp.AdminRoutes(handlers)},
 		{Prefix: oauthhttp.IssuerPrefix, Handler: oauthhttp.IssuerRoutes(handlers, frontendOrigins(cfg.Frontend)...)},
 	}
+}
+
+// AdminGuard devolve o middleware que exige o token da API admin, para o
+// cmd/api aplicar a todo módulo de administração (veja ADR 0011). tenants
+// traduz o slug do tenant de sistema.
+func AdminGuard(d app.Deps, cfg Config, tenants tenant.SlugResolver) func(http.Handler) http.Handler {
+	return oauthhttp.AdminGuard(d.Logger, application.NewAuthorizeAdmin(application.AuthorizeAdminDeps{
+		Tenants: tenant.NewResolver(tenants), Keys: oauthpg.NewSigningKeys(d.DB), Verifier: jose.NewVerifier(), Policy: cfg.policy,
+		Clock: clock.System{}, IssuerBase: cfg.IssuerBase, Slug: cfg.AdminTenantSlug, Audience: cfg.AdminAudience,
+	}))
 }

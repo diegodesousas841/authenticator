@@ -13,6 +13,15 @@ Toda resposta de erro tem o formato `{"error":"<código>"}`. O código é o cont
 | `name_too_long` | 400 | o nome tem mais de 100 caracteres |
 | `invalid_name` | 400 | o nome tem caracteres de controle, como quebras de linha |
 
+## Administração
+
+Toda rota `/admin/...`, de qualquer contexto, exige `Authorization: Bearer` com um access token do tenant de sistema para a API admin (veja a [ADR 0011](adr/0011-api-admin-com-tokens-do-tenant-de-sistema.md)). Sem ele, a rota nem é chamada, e a resposta traz o desafio `WWW-Authenticate: Bearer` do RFC 6750.
+
+| Código | Status | Quando acontece |
+|---|---|---|
+| `invalid_token` | 401 | falta o token, a assinatura não confere com o JWKS do tenant de sistema, ele venceu, é de outro tenant ou de outra API, ou o tenant de sistema não existe |
+| `insufficient_scope` | 403 | o token não tem a permissão `admin:manage` |
+
 ## Tenants
 
 | Código | Status | Quando acontece |

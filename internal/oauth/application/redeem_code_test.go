@@ -33,6 +33,7 @@ type redeemDeps struct {
 	refresh   *fakeRefresh
 	tokens    *fakeOpaqueTokens
 	familyIDs fakeFamilyIDs
+	idSigner  *fakeIDSigner
 }
 
 func (d *authorizeDeps) redeem(t *testing.T, r redeemDeps) *application.RedeemAuthorizationCode {
@@ -41,7 +42,7 @@ func (d *authorizeDeps) redeem(t *testing.T, r redeemDeps) *application.RedeemAu
 	return application.NewRedeemAuthorizationCode(application.AuthorizationCodeDeps{
 		Tenants: deps.Tenants, Clients: r.clients, Directory: d.directory, Codes: d.codes,
 		Keys: r.keys, IDs: fakeTokenIDs{}, Opener: fakeOpener{}, Signer: r.signer, Clock: d.clock, IssuerBase: deps.IssuerBase,
-		Families: r.refresh, FamilyIDs: r.familyIDs, Tokens: r.tokens,
+		Families: r.refresh, FamilyIDs: r.familyIDs, Tokens: r.tokens, IDSigner: r.idSigner,
 	})
 }
 
@@ -49,7 +50,7 @@ func newRedeemDeps(t *testing.T) redeemDeps {
 	t.Helper()
 	return redeemDeps{
 		clients: newFakeClients(), signer: &fakeSigner{}, keys: newFakeKeys(storedKey(t, keyOne, fixedTime.Add(-time.Hour))),
-		refresh: newFakeRefresh(), tokens: &fakeOpaqueTokens{next: refreshBase},
+		refresh: newFakeRefresh(), tokens: &fakeOpaqueTokens{next: refreshBase}, idSigner: &fakeIDSigner{},
 	}
 }
 

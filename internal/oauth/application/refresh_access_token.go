@@ -33,6 +33,7 @@ type RefreshTokenDeps struct {
 	IDs         TokenIDGenerator
 	Opener      KeyOpener
 	Signer      Signer
+	IDSigner    IDTokenSigner
 	Tokens      OpaqueTokenGenerator
 	Clock       Clock
 	IssuerBase  domain.IssuerBase
@@ -87,7 +88,7 @@ func (uc *RefreshAccessToken) Execute(ctx context.Context, in RefreshTokenInput)
 		return TokenOutput{}, uc.revokeOnReuse(ctx, family, err)
 	}
 
-	signed, issued, err := uc.sign(ctx, tenant, family, scope, now)
+	signed, idToken, issued, err := uc.sign(ctx, tenant, family, scope, now)
 	if err != nil {
 		return TokenOutput{}, err
 	}
@@ -99,39 +100,67 @@ func (uc *RefreshAccessToken) Execute(ctx context.Context, in RefreshTokenInput)
 		return TokenOutput{}, uc.revokeOnReuse(ctx, family, fmt.Errorf("girando o refresh da família %s: %w", family.ID, err))
 	}
 	return TokenOutput{
-		AccessToken: signed, TokenType: TokenTypeBearer, ExpiresIn: issued.ExpiresIn(), Scope: issued.Scope.String(), RefreshToken: next.Reveal(),
+		AccessToken: signed, TokenType: TokenTypeBearer, ExpiresIn: issued.ExpiresIn(), Scope: issued.Scope.String(),
+		RefreshToken: next.Reveal(), IDToken: idToken,
 	}, nil
 }
 
-// sign calcula as permissões que o usuário ainda tem, dentro de scope e dos
-// scopes permitidos ao client, e assina o token com elas.
+// sign calcula o que o token ainda leva, assina o access token e, se ele tem
+// openid, o id_token, sem nonce (OIDC Core, seção 12.2).
 func (uc *RefreshAccessToken) sign(
 	ctx context.Context, tenant Tenant, family domain.RefreshFamily, scope domain.Scope, now time.Time,
-) (string, domain.AccessToken, error) {
-	client, err := uc.deps.Directory.Find(ctx, tenant.ID, family.ClientID)
+) (string, string, domain.AccessToken, error) {
+	issuer := uc.deps.IssuerBase.ForTenant(tenant.Slug)
+	granted, err := uc.grant(ctx, tenant, issuer, family, scope)
 	if err != nil {
-		return "", domain.AccessToken{}, fmt.Errorf("lendo o client da família %s: %w", family.ID, err)
-	}
-	granted, err := uc.deps.Permissions.ResolveForUser(ctx, UserPermissionsRequest{
-		TenantID: tenant.ID, Audience: family.Resource, UserID: family.UserID, Requested: scope, Allowed: client.AllowedScopes,
-	})
-	if err != nil {
-		return "", domain.AccessToken{}, fmt.Errorf("calculando permissões de %s em %s: %w", family.UserID, family.Resource, err)
+		return "", "", domain.AccessToken{}, err
 	}
 	id, err := uc.deps.IDs.NewTokenID()
 	if err != nil {
-		return "", domain.AccessToken{}, fmt.Errorf("gerando jti no tenant %s: %w", tenant.ID, err)
+		return "", "", domain.AccessToken{}, fmt.Errorf("gerando jti no tenant %s: %w", tenant.ID, err)
 	}
-	token, err := domain.NewRefreshedToken(id, uc.deps.IssuerBase.ForTenant(tenant.Slug), family, granted, now)
+	token, err := domain.NewRefreshedToken(id, issuer, family, granted, now)
 	if err != nil {
-		return "", domain.AccessToken{}, fmt.Errorf("renovando token de %s: %w", family.UserID, err)
+		return "", "", domain.AccessToken{}, fmt.Errorf("renovando token de %s: %w", family.UserID, err)
 	}
-	signer := tokenSigner{keys: uc.deps.Keys, opener: uc.deps.Opener, signer: uc.deps.Signer}
+	signer := tokenSigner{keys: uc.deps.Keys, opener: uc.deps.Opener, signer: uc.deps.Signer, ids: uc.deps.IDSigner}
 	signed, err := signer.sign(ctx, tenant.ID, token, now)
 	if err != nil {
-		return "", domain.AccessToken{}, err
+		return "", "", domain.AccessToken{}, err
 	}
-	return signed, token, nil
+	if !granted.HasOpenID() {
+		return signed, "", token, nil
+	}
+	login := domain.NewIDToken(issuer, family.UserID, family.ClientID, family.AuthTime, domain.Nonce{}, now)
+	idToken, err := signer.signIDToken(ctx, tenant.ID, login, now)
+	if err != nil {
+		return "", "", domain.AccessToken{}, err
+	}
+	return signed, idToken, token, nil
+}
+
+// grant calcula as permissões que o usuário ainda tem, dentro de scope e dos
+// scopes permitidos ao client, somadas aos scopes do OIDC de scope. Uma família
+// do próprio issuer, ou sem permissões, não consulta o access: o padrão do
+// client não entra num refresh.
+func (uc *RefreshAccessToken) grant(
+	ctx context.Context, tenant Tenant, issuer domain.Issuer, family domain.RefreshFamily, scope domain.Scope,
+) (domain.Scope, error) {
+	identity, requested := scope.Identity(), scope.Permissions()
+	if family.Resource == issuer.AsResource() || requested.IsEmpty() {
+		return identity, nil
+	}
+	client, err := uc.deps.Directory.Find(ctx, tenant.ID, family.ClientID)
+	if err != nil {
+		return domain.Scope{}, fmt.Errorf("lendo o client da família %s: %w", family.ID, err)
+	}
+	permissions, err := uc.deps.Permissions.ResolveForUser(ctx, UserPermissionsRequest{
+		TenantID: tenant.ID, Audience: family.Resource, UserID: family.UserID, Requested: requested, Allowed: client.AllowedScopes,
+	})
+	if err != nil {
+		return domain.Scope{}, fmt.Errorf("calculando permissões de %s em %s: %w", family.UserID, family.Resource, err)
+	}
+	return permissions.Union(identity), nil
 }
 
 // revokeOnReuse revoga a família quando err é um reuso de refresh, e devolve

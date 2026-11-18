@@ -105,6 +105,7 @@ internal/           código da aplicação: <contexto>/{domain,application,infra
 migrations/         migrações SQL versionadas (convenções no README da pasta)
 tools/              versões fixadas das ferramentas (golangci-lint, govulncheck, dlv; gopls em tools/gopls)
 AGENTS.md           regras para pessoas e agentes
+insomnia.yaml       coleção do Insomnia com as chamadas do cmd/api (por enquanto, o health check)
 Makefile            todos os comandos
 compose.yaml        serviços `dev` (ambiente Go) e `postgres` (banco, porta 5432)
 ```

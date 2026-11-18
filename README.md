@@ -101,6 +101,7 @@ cmd/api/            entrypoint do servidor HTTP (placeholder); cada entrypoint t
 cmd/admin/          entrypoint da administração do processo (bootstrap do tenant de sistema)
 cmd/migrate/        entrypoint das migrações do banco (up, down, status, create)
 docs/adr/           decisões de arquitetura (ADRs)
+docs/openapi.yaml   especificação OpenAPI 3.0 do cmd/api (também importa no Insomnia)
 internal/           código da aplicação: <contexto>/{domain,application,infrastructure} e platform/
 migrations/         migrações SQL versionadas (convenções no README da pasta)
 tools/              versões fixadas das ferramentas (golangci-lint, govulncheck, dlv; gopls em tools/gopls)

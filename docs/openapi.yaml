@@ -1,0 +1,1554 @@
+openapi: 3.0.3
+info:
+  title: authenticator
+  version: 0.1.0
+  description: |
+    API HTTP do `cmd/api`: as sondas de health, a API de administração (`/admin`) e as rotas públicas do issuer de cada tenant (`/t/{slug}`).
+
+    **Erros.** Todo erro em JSON tem o formato `{"error": "<código>"}`, com o código em inglês (ADR 0009). Sem status próprio, um erro de negócio responde 400. Um erro sem código responde 500 com `internal_error`. Um corpo JSON com campo desconhecido, mais de um objeto ou mais de 64 KiB responde 400 `invalid_json`.
+
+    **Paginação.** As listagens recebem `limit` (padrão 50, máximo 100) e `after`. A resposta traz `next` quando há outra página: passe-o como `after` na chamada seguinte.
+
+    **Administração.** Toda rota abaixo de `/admin` exige o access token da API admin do tenant de sistema (ADR 0011). O primeiro token sai do client `Automação`, criado pelo `cmd/admin bootstrap`.
+servers:
+  - url: http://localhost:8080
+    description: Desenvolvimento local (`make run CMD=api`)
+tags:
+  - name: health
+    description: Sondas do orquestrador.
+  - name: tenants
+    description: Tenants. Cada um é um issuer próprio em `/t/{slug}`.
+  - name: keys
+    description: Chaves que assinam os tokens de um tenant.
+  - name: users
+    description: Usuários de um tenant.
+  - name: apis
+    description: APIs (resource servers) de um tenant e as permissões de cada uma.
+  - name: roles
+    description: Papéis (RBAC) e as atribuições a usuários e clients.
+  - name: clients
+    description: Clients OAuth de um tenant.
+  - name: issuer
+    description: Rotas públicas do issuer de um tenant (ADR 0007).
+  - name: login
+    description: API JSON do frontend externo de login e consentimento (ADR 0010).
+
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      operationId: health
+      summary: Liveness
+      description: Responde 200 enquanto o processo atende requisições.
+      security: []
+      responses:
+        "200":
+          description: O processo está de pé. Sem corpo.
+
+  /readyz:
+    get:
+      tags: [health]
+      operationId: ready
+      summary: Readiness
+      description: Responde 200 quando o banco responde ao ping, em até 2 segundos.
+      security: []
+      responses:
+        "200":
+          description: O banco respondeu. Sem corpo.
+        "503":
+          description: O banco não respondeu. Sem corpo.
+
+  /admin/tenants:
+    post:
+      tags: [tenants]
+      operationId: createTenant
+      summary: Cria um tenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTenantRequest" }
+      responses:
+        "201":
+          description: Tenant criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tenant" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "409":
+          description: "`slug_taken`: o slug já é de outro tenant."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    get:
+      tags: [tenants]
+      operationId: listTenants
+      summary: Lista os tenants
+      description: Em ordem de slug. `after` é o slug do último tenant da página anterior.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - name: after
+          in: query
+          description: O `next` da página anterior (um slug).
+          schema: { type: string }
+      responses:
+        "200":
+          description: Página de tenants.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TenantPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+
+  /admin/tenants/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    get:
+      tags: [tenants]
+      operationId: getTenant
+      summary: Busca um tenant
+      responses:
+        "200":
+          description: O tenant.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tenant" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [tenants]
+      operationId: renameTenant
+      summary: Renomeia um tenant
+      description: O slug não muda.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RenameTenantRequest" }
+      responses:
+        "200":
+          description: O tenant renomeado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tenant" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /admin/tenants/{id}/disable:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    post:
+      tags: [tenants]
+      operationId: disableTenant
+      summary: Desativa um tenant
+      description: Um tenant desativado não autentica nem emite tokens.
+      responses:
+        "200":
+          description: O tenant desativado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tenant" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /admin/tenants/{id}/enable:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    post:
+      tags: [tenants]
+      operationId: enableTenant
+      summary: Reativa um tenant
+      responses:
+        "200":
+          description: O tenant ativo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tenant" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /admin/tenants/{tenantID}/keys:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+    post:
+      tags: [keys]
+      operationId: rotateKey
+      summary: Rotaciona a chave de assinatura
+      description: |
+        Cria uma chave RS256. A primeira do tenant assina na hora. As seguintes ficam `pending` até o prazo de ativação (`SIGNING_KEY_ACTIVATION_DELAY`), para entrarem nos caches do JWKS antes de assinar. Sem corpo.
+      responses:
+        "201":
+          description: A chave nova.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Key" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`key_rotation_pending`: já há uma chave esperando a ativação. `key_rotation_conflict`: outra rotação terminou antes."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    get:
+      tags: [keys]
+      operationId: listKeys
+      summary: Lista as chaves de assinatura
+      description: Em ordem de ativação, sem paginação.
+      responses:
+        "200":
+          description: As chaves do tenant.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KeyList" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/tenants/{tenantID}/users:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+    post:
+      tags: [users]
+      operationId: registerUser
+      summary: Cadastra um usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterUserRequest" }
+      responses:
+        "201":
+          description: O usuário, sem a senha.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`email_taken`: o e-mail já é de outro usuário do tenant."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Lista os usuários
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/After"
+      responses:
+        "200":
+          description: Página de usuários.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/tenants/{tenantID}/users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+      - $ref: "#/components/parameters/ID"
+    get:
+      tags: [users]
+      operationId: getUser
+      summary: Busca um usuário
+      responses:
+        "200":
+          description: O usuário.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/tenants/{tenantID}/access/apis:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+    post:
+      tags: [apis]
+      operationId: createAPI
+      summary: Cria uma API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateAPIRequest" }
+      responses:
+        "201":
+          description: A API criada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/API" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`audience_taken`: a audience já é de outra API do tenant."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    get:
+      tags: [apis]
+      operationId: listAPIs
+      summary: Lista as APIs
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/After"
+      responses:
+        "200":
+          description: Página de APIs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/tenants/{tenantID}/access/apis/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+      - $ref: "#/components/parameters/ID"
+    get:
+      tags: [apis]
+      operationId: getAPI
+      summary: Busca uma API
+      responses:
+        "200":
+          description: A API.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/API" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/tenants/{tenantID}/access/apis/{id}/permissions:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+      - $ref: "#/components/parameters/ID"
+    post:
+      tags: [apis]
+      operationId: addPermissions
+      summary: Acrescenta permissões a uma API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddPermissionsRequest" }
+      responses:
+        "200":
+          description: A API, com todas as permissões.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/API" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`permission_taken`: a API já tem a permissão. `api_conflict`: outra alteração terminou antes."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /admin/tenants/{tenantID}/access/roles:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+    post:
+      tags: [roles]
+      operationId: createRole
+      summary: Cria um papel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoleRequest" }
+      responses:
+        "201":
+          description: O papel criado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Role" }
+        "400":
+          description: "`unknown_permission`: a API não tem a permissão. Ou outro erro de validação."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`role_name_taken`: o nome já é de outro papel do tenant."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    get:
+      tags: [roles]
+      operationId: listRoles
+      summary: Lista os papéis
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/After"
+      responses:
+        "200":
+          description: Página de papéis.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RolePage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/tenants/{tenantID}/access/roles/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+      - $ref: "#/components/parameters/ID"
+    get:
+      tags: [roles]
+      operationId: getRole
+      summary: Busca um papel
+      responses:
+        "200":
+          description: O papel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Role" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [roles]
+      operationId: updateRole
+      summary: Substitui o nome e as permissões de um papel
+      description: O corpo é o papel inteiro. Uma permissão que fica de fora sai do papel.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoleRequest" }
+      responses:
+        "200":
+          description: O papel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Role" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`role_name_taken`: o nome já é de outro papel. `role_conflict`: outra alteração terminou antes."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /admin/tenants/{tenantID}/access/roles/{id}/subjects/{subjectType}/{subjectID}:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+      - $ref: "#/components/parameters/ID"
+      - $ref: "#/components/parameters/SubjectType"
+      - $ref: "#/components/parameters/SubjectID"
+    put:
+      tags: [roles]
+      operationId: assignRole
+      summary: Atribui o papel a um usuário ou client
+      description: Idempotente. Repetir a atribuição não muda nada.
+      responses:
+        "204":
+          description: Papel atribuído.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404":
+          description: "`role_not_found`, `subject_not_found` ou `tenant_not_found`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [roles]
+      operationId: unassignRole
+      summary: Remove o papel de um usuário ou client
+      description: Idempotente. Remover uma atribuição que não existe não muda nada.
+      responses:
+        "204":
+          description: Atribuição removida.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/tenants/{tenantID}/access/subjects/{subjectType}/{subjectID}/roles:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+      - $ref: "#/components/parameters/SubjectType"
+      - $ref: "#/components/parameters/SubjectID"
+    get:
+      tags: [roles]
+      operationId: listSubjectRoles
+      summary: Lista os papéis de um usuário ou client
+      description: Todos os papéis, sem paginação (`next` nunca vem).
+      responses:
+        "200":
+          description: Os papéis do sujeito.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RolePage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/tenants/{tenantID}/clients:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+    post:
+      tags: [clients]
+      operationId: createClient
+      summary: Cria um client
+      description: |
+        Um client `confidential` recebe o `client_secret` nesta resposta e em nenhuma outra. Os scopes são permissões de APIs do tenant, e os `default_scopes` precisam estar nos `allowed_scopes`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateClientRequest" }
+      responses:
+        "201":
+          description: O client e, se ele é `confidential`, o segredo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClientWithSecret" }
+        "400":
+          description: "`unknown_scope`: o scope não é de uma API do tenant. Ou outro erro de validação, como `redirect_uri_required` e `public_client_credentials_not_allowed`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    get:
+      tags: [clients]
+      operationId: listClients
+      summary: Lista os clients
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/After"
+      responses:
+        "200":
+          description: Página de clients, sem segredos.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClientPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/tenants/{tenantID}/clients/{id}:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+      - $ref: "#/components/parameters/ID"
+    get:
+      tags: [clients]
+      operationId: getClient
+      summary: Busca um client
+      responses:
+        "200":
+          description: O client, sem segredo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Client" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [clients]
+      operationId: updateClient
+      summary: Substitui o estado editável de um client
+      description: O corpo é o estado editável inteiro. Uma URI ou um scope que fica de fora sai do client. Tipo e grants não mudam.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateClientRequest" }
+      responses:
+        "200":
+          description: O client, sem segredo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Client" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /admin/tenants/{tenantID}/clients/{id}/secret:
+    parameters:
+      - $ref: "#/components/parameters/TenantID"
+      - $ref: "#/components/parameters/ID"
+    post:
+      tags: [clients]
+      operationId: rotateClientSecret
+      summary: Rotaciona o segredo de um client confidential
+      description: O segredo anterior continua valendo pelo período de graça (padrão de 24 horas). O corpo é opcional.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RotateSecretRequest" }
+      responses:
+        "200":
+          description: O client e o segredo novo.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RotatedClient" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "403": { $ref: "#/components/responses/AdminForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`public_client`: um client public não tem segredo. `client_conflict`: outra alteração terminou antes."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /t/{slug}/.well-known/openid-configuration:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    get:
+      tags: [issuer]
+      operationId: discovery
+      summary: Discovery do OpenID Connect
+      description: Metadados do issuer (OpenID Connect Discovery 1.0 e RFC 8414). Pode ficar em cache por 5 minutos.
+      security: []
+      responses:
+        "200":
+          description: Os metadados.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Discovery" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /t/{slug}/jwks.json:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    get:
+      tags: [issuer]
+      operationId: jwks
+      summary: Chaves públicas do issuer
+      description: O JWK Set (RFC 7517) que valida os tokens do issuer. Pode ficar em cache por 5 minutos.
+      security: []
+      responses:
+        "200":
+          description: O JWK Set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JWKS" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /t/{slug}/token:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    post:
+      tags: [issuer]
+      operationId: token
+      summary: Token endpoint
+      description: |
+        Emite tokens (RFC 6749) pelos grants `client_credentials`, `authorization_code` (com PKCE) e `refresh_token`. O client se autentica pelo Basic (`client_secret_basic`), pelo formulário (`client_secret_post`) ou, se é public, só com o `client_id` (`none`). Parâmetros na URL são ignorados, e só o `resource` pode se repetir. Nenhuma resposta fica em cache.
+      security:
+        - clientBasic: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/TokenRequest" }
+      responses:
+        "200":
+          description: Os tokens.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+        "400":
+          description: "Erro do RFC 6749: `invalid_request`, `invalid_grant`, `invalid_scope`, `invalid_target`, `unauthorized_client` ou `unsupported_grant_type`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: "`invalid_client`: o client não se autenticou. Com o Basic, traz `WWW-Authenticate: Basic`."
+          headers:
+            WWW-Authenticate:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503":
+          description: "`signing_key_not_found`: o tenant não tem chave para assinar."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /t/{slug}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    post:
+      tags: [issuer]
+      operationId: revoke
+      summary: Revoga um token
+      description: RFC 7009. O `token_type_hint` é ignorado. O client se autentica como no token endpoint.
+      security:
+        - clientBasic: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/TokenOperationRequest" }
+      responses:
+        "200":
+          description: Token revogado, ou não havia o que revogar. Sem corpo.
+        "400":
+          description: "`invalid_request` ou `unsupported_token_type`."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/InvalidClient" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /t/{slug}/introspect:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    post:
+      tags: [issuer]
+      operationId: introspect
+      summary: Descreve um token
+      description: RFC 7662. O `token_type_hint` é ignorado. O client se autentica como no token endpoint.
+      security:
+        - clientBasic: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/TokenOperationRequest" }
+      responses:
+        "200":
+          description: 'A descrição do token. Um token que não vale responde só `{"active": false}`.'
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Introspection" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/InvalidClient" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /t/{slug}/userinfo:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    get:
+      tags: [issuer]
+      operationId: userinfo
+      summary: Claims do usuário
+      description: OIDC Core, seção 5.3. Exige o access token do próprio issuer, emitido com `openid`.
+      security:
+        - userToken: []
+      responses:
+        "200": { $ref: "#/components/responses/UserInfo" }
+        "401": { $ref: "#/components/responses/BearerUnauthorized" }
+        "403": { $ref: "#/components/responses/BearerForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [issuer]
+      operationId: userinfoPost
+      summary: Claims do usuário (POST)
+      description: O mesmo que o GET.
+      security:
+        - userToken: []
+      responses:
+        "200": { $ref: "#/components/responses/UserInfo" }
+        "401": { $ref: "#/components/responses/BearerUnauthorized" }
+        "403": { $ref: "#/components/responses/BearerForbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /t/{slug}/authorize:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    get:
+      tags: [issuer]
+      operationId: authorize
+      summary: Authorization endpoint
+      description: |
+        Começa o login de um usuário (RFC 6749, com PKCE obrigatório). O navegador vai para a página de login do frontend com `login_challenge`, ou, se já há sessão, segue direto. O pedido fica preso ao navegador pelo cookie `authenticator_request`. Um erro depois de conferir o client e o `redirect_uri` volta ao client com `error` na URL.
+      security: []
+      parameters:
+        - { name: response_type, in: query, required: true, schema: { type: string, enum: [code] } }
+        - { name: client_id, in: query, required: true, schema: { type: string } }
+        - { name: redirect_uri, in: query, required: true, schema: { type: string, format: uri } }
+        - name: scope
+          in: query
+          description: Permissões separadas por espaço. `openid`, `profile` e `email` pedem o login do OIDC. Sem `scope`, valem os `default_scopes` do client.
+          schema: { type: string }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: nonce, in: query, description: "Vai para o `id_token`.", schema: { type: string } }
+        - { name: code_challenge, in: query, required: true, schema: { type: string } }
+        - { name: code_challenge_method, in: query, required: true, schema: { type: string, enum: [S256] } }
+        - name: resource
+          in: query
+          description: Audience da API (RFC 8707). Pode se repetir.
+          schema: { type: array, items: { type: string } }
+          style: form
+          explode: true
+      responses:
+        "302":
+          description: Para a página de login ou de consentimento do frontend, ou de volta ao `redirect_uri` com o `code` ou o `error`.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+        "400":
+          description: "Client desconhecido ou `redirect_uri` que não confere: o erro fica no JSON, sem redirecionar."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /t/{slug}/authorize/resume:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+    get:
+      tags: [issuer]
+      operationId: resumeAuthorize
+      summary: Volta do navegador depois do frontend
+      description: O `redirect_to` devolvido pelo login e pelo consentimento aponta para cá. Exige o cookie `authenticator_request` do mesmo navegador.
+      security: []
+      parameters:
+        - { name: verifier, in: query, required: true, schema: { type: string } }
+      responses:
+        "302":
+          description: Para o próximo passo, a página de consentimento ou o `redirect_uri` do client.
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+
+  /t/{slug}/login-requests/{challenge}:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+      - $ref: "#/components/parameters/Challenge"
+    get:
+      tags: [login]
+      operationId: getLoginRequest
+      summary: Pedido de login
+      description: O client que pede o login, para a página mostrar. CORS liberado só para as origens do frontend.
+      security: []
+      responses:
+        "200":
+          description: O pedido.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+    post:
+      tags: [login]
+      operationId: acceptLogin
+      summary: Confere e-mail e senha
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AcceptLoginRequest" }
+      responses:
+        "200":
+          description: Login aceito. O navegador deve ir ao `redirect_to`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RedirectTo" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: "`invalid_credentials`: e-mail ou senha não conferem."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+
+  /t/{slug}/consent-requests/{challenge}:
+    parameters:
+      - $ref: "#/components/parameters/Slug"
+      - $ref: "#/components/parameters/Challenge"
+    get:
+      tags: [login]
+      operationId: getConsentRequest
+      summary: Pedido de consentimento
+      description: O client, a API e as permissões que o usuário precisa aprovar. CORS liberado só para as origens do frontend.
+      security: []
+      responses:
+        "200":
+          description: O pedido.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+    post:
+      tags: [login]
+      operationId: answerConsent
+      summary: Aprova ou recusa o consentimento
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AnswerConsentRequest" }
+      responses:
+        "200":
+          description: Resposta registrada. O navegador deve ir ao `redirect_to`, que, numa recusa, leva ao client com `access_denied`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RedirectTo" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+
+security:
+  - adminToken: []
+
+components:
+  securitySchemes:
+    adminToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token do tenant de sistema (`ADMIN_TENANT_SLUG`, padrão `system`) para a API admin (`ADMIN_AUDIENCE`, padrão `https://authenticator/admin`), com a permissão `admin:manage`. Obtenha-o no `/t/system/token` com `grant_type=client_credentials` e `resource=https://authenticator/admin`.
+    clientBasic:
+      type: http
+      scheme: basic
+      description: "`client_id` e `client_secret` do client (`client_secret_basic`). Também vale mandá-los no formulário (`client_secret_post`)."
+    userToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token de um usuário, emitido pelo próprio issuer.
+
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TenantID:
+      name: tenantID
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Slug:
+      name: slug
+      in: path
+      required: true
+      description: O slug do tenant, que identifica o issuer.
+      schema: { $ref: "#/components/schemas/Slug" }
+    SubjectType:
+      name: subjectType
+      in: path
+      required: true
+      schema: { type: string, enum: [user, client] }
+    SubjectID:
+      name: subjectID
+      in: path
+      required: true
+      description: O id do usuário ou do client.
+      schema: { type: string, format: uuid }
+    Challenge:
+      name: challenge
+      in: path
+      required: true
+      description: O `login_challenge` ou o `consent_challenge` que o frontend recebeu na URL.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      description: Tamanho da página.
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    After:
+      name: after
+      in: query
+      description: O `next` da página anterior.
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: Erro de validação ou corpo inválido (`invalid_json`, `invalid_pagination`, ...).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: O recurso, ou o tenant, não existe (`tenant_not_found`, `user_not_found`, ...).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Outra alteração do mesmo recurso terminou antes (`*_conflict`). Leia de novo e repita.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Gone:
+      description: "`authorization_request_expired`: o pedido de login venceu. Comece de novo pelo `/authorize`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    AdminUnauthorized:
+      description: "`invalid_token`: sem o token da API admin, ou com um token que não confere."
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: 'Bearer error="invalid_token"' }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    AdminForbidden:
+      description: "`insufficient_scope`: o token vale, mas não tem `admin:manage`."
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BearerUnauthorized:
+      description: "`invalid_token` (RFC 6750), com o desafio `WWW-Authenticate: Bearer`."
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BearerForbidden:
+      description: "`insufficient_scope` (RFC 6750): o token não foi emitido com `openid`."
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InvalidClient:
+      description: "`invalid_client`: o client não se autenticou."
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    UserInfo:
+      description: Os claims do usuário. Os de `profile` e `email` só aparecem com esses scopes.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/UserInfo" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Código do erro, em inglês (ADR 0009).
+          example: tenant_not_found
+
+    Slug:
+      type: string
+      minLength: 3
+      maxLength: 63
+      pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+      example: acme-corp
+
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 100
+
+    Timestamps:
+      type: object
+      required: [created_at, updated_at]
+      properties:
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateTenantRequest:
+      type: object
+      additionalProperties: false
+      required: [slug, name]
+      properties:
+        slug: { $ref: "#/components/schemas/Slug" }
+        name: { $ref: "#/components/schemas/Name" }
+
+    RenameTenantRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+
+    Tenant:
+      allOf:
+        - type: object
+          required: [id, slug, name, status]
+          properties:
+            id: { type: string, format: uuid }
+            slug: { $ref: "#/components/schemas/Slug" }
+            name: { type: string }
+            status: { type: string, enum: [active, disabled] }
+        - $ref: "#/components/schemas/Timestamps"
+
+    TenantPage:
+      type: object
+      required: [tenants]
+      properties:
+        tenants:
+          type: array
+          items: { $ref: "#/components/schemas/Tenant" }
+        next:
+          type: string
+          description: Slug do último tenant da página, quando há outra.
+
+    Key:
+      type: object
+      required: [id, algorithm, state, created_at, activates_at]
+      properties:
+        id: { type: string, format: uuid }
+        algorithm: { type: string, enum: [RS256] }
+        state:
+          type: string
+          enum: [pending, active, retired, expired]
+          description: "`pending` espera a ativação, `active` assina, `retired` só valida e `expired` saiu do JWKS."
+        created_at: { type: string, format: date-time }
+        activates_at: { type: string, format: date-time }
+
+    KeyList:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items: { $ref: "#/components/schemas/Key" }
+
+    RegisterUserRequest:
+      type: object
+      additionalProperties: false
+      required: [email, name, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        name: { $ref: "#/components/schemas/Name" }
+        password: { type: string, minLength: 15, maxLength: 128, format: password }
+
+    User:
+      allOf:
+        - type: object
+          required: [id, tenant_id, email, name]
+          properties:
+            id: { type: string, format: uuid }
+            tenant_id: { type: string, format: uuid }
+            email: { type: string, format: email }
+            name: { type: string }
+        - $ref: "#/components/schemas/Timestamps"
+
+    UserPage:
+      type: object
+      required: [users]
+      properties:
+        users:
+          type: array
+          items: { $ref: "#/components/schemas/User" }
+        next: { type: string }
+
+    CreateAPIRequest:
+      type: object
+      additionalProperties: false
+      required: [audience, name]
+      properties:
+        audience:
+          type: string
+          maxLength: 255
+          description: Identificador da API no `aud` dos tokens, normalmente a URL dela.
+          example: https://billing.acme.com
+        name: { $ref: "#/components/schemas/Name" }
+        permissions:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/Permission" }
+
+    Permission:
+      type: string
+      maxLength: 100
+      example: invoices:read
+
+    AddPermissionsRequest:
+      type: object
+      additionalProperties: false
+      required: [permissions]
+      properties:
+        permissions:
+          type: array
+          items: { $ref: "#/components/schemas/Permission" }
+
+    API:
+      allOf:
+        - type: object
+          required: [id, tenant_id, audience, name, permissions]
+          properties:
+            id: { type: string, format: uuid }
+            tenant_id: { type: string, format: uuid }
+            audience: { type: string }
+            name: { type: string }
+            permissions:
+              type: array
+              items: { $ref: "#/components/schemas/Permission" }
+        - $ref: "#/components/schemas/Timestamps"
+
+    APIPage:
+      type: object
+      required: [apis]
+      properties:
+        apis:
+          type: array
+          items: { $ref: "#/components/schemas/API" }
+        next: { type: string }
+
+    Scope:
+      type: object
+      additionalProperties: false
+      required: [api_id, permission]
+      description: Uma permissão de uma API do tenant.
+      properties:
+        api_id: { type: string, format: uuid }
+        permission: { $ref: "#/components/schemas/Permission" }
+
+    RoleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, permissions]
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        permissions:
+          type: array
+          maxItems: 500
+          items: { $ref: "#/components/schemas/Scope" }
+
+    Role:
+      allOf:
+        - type: object
+          required: [id, tenant_id, name, permissions]
+          properties:
+            id: { type: string, format: uuid }
+            tenant_id: { type: string, format: uuid }
+            name: { type: string }
+            permissions:
+              type: array
+              items: { $ref: "#/components/schemas/Scope" }
+        - $ref: "#/components/schemas/Timestamps"
+
+    RolePage:
+      type: object
+      required: [roles]
+      properties:
+        roles:
+          type: array
+          items: { $ref: "#/components/schemas/Role" }
+        next: { type: string }
+
+    GrantType:
+      type: string
+      enum: [authorization_code, client_credentials, refresh_token]
+
+    CreateClientRequest:
+      type: object
+      additionalProperties: false
+      required: [name, type, grant_types]
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        type:
+          type: string
+          enum: [confidential, public]
+          description: Um client `public` (SPA, app nativo) não tem segredo e não pode usar `client_credentials`.
+        grant_types:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/GrantType" }
+          description: "`refresh_token` exige `authorization_code`."
+        redirect_uris:
+          type: array
+          maxItems: 10
+          items: { type: string, format: uri, maxLength: 2048 }
+          description: Obrigatório com `authorization_code`.
+        allowed_scopes:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/Scope" }
+        default_scopes:
+          type: array
+          items: { $ref: "#/components/schemas/Scope" }
+          description: Valem quando o pedido não traz `scope`. Precisam estar nos `allowed_scopes`.
+
+    UpdateClientRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/Name" }
+        redirect_uris:
+          type: array
+          maxItems: 10
+          items: { type: string, format: uri, maxLength: 2048 }
+        allowed_scopes:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/Scope" }
+        default_scopes:
+          type: array
+          items: { $ref: "#/components/schemas/Scope" }
+
+    RotateSecretRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        grace_seconds:
+          type: integer
+          minimum: 0
+          maximum: 604800
+          description: Por quantos segundos o segredo anterior continua valendo. Até 7 dias; sem o campo, 24 horas.
+
+    Client:
+      allOf:
+        - type: object
+          required: [id, tenant_id, name, type, grant_types, redirect_uris, allowed_scopes, default_scopes]
+          properties:
+            id: { type: string, format: uuid, description: "O `client_id`." }
+            tenant_id: { type: string, format: uuid }
+            name: { type: string }
+            type: { type: string, enum: [confidential, public] }
+            grant_types:
+              type: array
+              items: { $ref: "#/components/schemas/GrantType" }
+            redirect_uris:
+              type: array
+              items: { type: string, format: uri }
+            allowed_scopes:
+              type: array
+              items: { $ref: "#/components/schemas/Scope" }
+            default_scopes:
+              type: array
+              items: { $ref: "#/components/schemas/Scope" }
+        - $ref: "#/components/schemas/Timestamps"
+
+    ClientWithSecret:
+      allOf:
+        - $ref: "#/components/schemas/Client"
+        - type: object
+          properties:
+            client_secret:
+              type: string
+              description: Só num client `confidential`. Guarde-o agora; ele não aparece em nenhuma outra resposta.
+
+    RotatedClient:
+      allOf:
+        - $ref: "#/components/schemas/Client"
+        - type: object
+          required: [client_secret]
+          properties:
+            client_secret: { type: string }
+            previous_secret_expires_at:
+              type: string
+              format: date-time
+              description: Até quando o segredo anterior vale. Ausente com `grace_seconds` 0.
+
+    ClientPage:
+      type: object
+      required: [clients]
+      properties:
+        clients:
+          type: array
+          items: { $ref: "#/components/schemas/Client" }
+        next: { type: string }
+
+    Discovery:
+      type: object
+      required: [issuer, authorization_endpoint, jwks_uri, token_endpoint]
+      properties:
+        issuer: { type: string, format: uri, example: "http://localhost:8080/t/acme" }
+        authorization_endpoint: { type: string, format: uri }
+        jwks_uri: { type: string, format: uri }
+        userinfo_endpoint: { type: string, format: uri }
+        token_endpoint: { type: string, format: uri }
+        revocation_endpoint: { type: string, format: uri }
+        introspection_endpoint: { type: string, format: uri }
+        response_types_supported: { type: array, items: { type: string } }
+        grant_types_supported: { type: array, items: { type: string } }
+        token_endpoint_auth_methods_supported: { type: array, items: { type: string } }
+        revocation_endpoint_auth_methods_supported: { type: array, items: { type: string } }
+        introspection_endpoint_auth_methods_supported: { type: array, items: { type: string } }
+        scopes_supported: { type: array, items: { type: string } }
+        subject_types_supported: { type: array, items: { type: string } }
+        id_token_signing_alg_values_supported: { type: array, items: { type: string } }
+        claims_supported: { type: array, items: { type: string } }
+        code_challenge_methods_supported: { type: array, items: { type: string } }
+        authorization_response_iss_parameter_supported: { type: boolean }
+
+    JWKS:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            description: Uma chave pública RSA (RFC 7517).
+            required: [kty, kid]
+            properties:
+              kty: { type: string, example: RSA }
+              kid: { type: string }
+              use: { type: string, example: sig }
+              alg: { type: string, example: RS256 }
+              n: { type: string }
+              e: { type: string }
+
+    TokenRequest:
+      type: object
+      required: [grant_type]
+      properties:
+        grant_type: { $ref: "#/components/schemas/GrantType" }
+        scope:
+          type: string
+          description: Permissões separadas por espaço, em `client_credentials` e `refresh_token`. No refresh, só pode reduzir.
+        resource:
+          type: array
+          items: { type: string }
+          description: Audience da API (RFC 8707), em `client_credentials`. Pode se repetir.
+        code: { type: string, description: "Em `authorization_code`." }
+        redirect_uri: { type: string, format: uri, description: "Em `authorization_code`, o mesmo do `/authorize`." }
+        code_verifier: { type: string, description: "Em `authorization_code`, o verificador do PKCE." }
+        refresh_token: { type: string, description: "Em `refresh_token`." }
+        client_id: { type: string, description: "`client_secret_post` ou client public." }
+        client_secret: { type: string, description: "`client_secret_post`." }
+
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in, scope]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, description: "Validade do access token, em segundos." }
+        scope: { type: string }
+        refresh_token:
+          type: string
+          description: Só no token de um usuário, para um client com o grant `refresh_token`.
+        id_token:
+          type: string
+          description: Só num token emitido com `openid`.
+
+    TokenOperationRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+        token_type_hint: { type: string, description: "Ignorado." }
+        client_id: { type: string }
+        client_secret: { type: string }
+
+    Introspection:
+      type: object
+      required: [active]
+      properties:
+        active: { type: boolean }
+        token_type: { type: string }
+        scope: { type: string }
+        client_id: { type: string }
+        sub: { type: string }
+        aud: { type: string }
+        iss: { type: string }
+        jti: { type: string }
+        iat: { type: integer }
+        exp: { type: integer }
+
+    UserInfo:
+      type: object
+      required: [sub]
+      properties:
+        sub: { type: string }
+        name: { type: string, description: "Com `profile`." }
+        updated_at: { type: integer, description: "Com `profile`, em segundos Unix." }
+        email: { type: string, format: email, description: "Com `email`." }
+        email_verified: { type: boolean, description: "Com `email`." }
+
+    LoginRequest:
+      type: object
+      required: [client_id, client_name]
+      properties:
+        client_id: { type: string }
+        client_name: { type: string }
+
+    AcceptLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+
+    ConsentRequest:
+      type: object
+      required: [client_id, client_name, audience, scope]
+      properties:
+        client_id: { type: string }
+        client_name: { type: string }
+        audience: { type: string, description: "A API do pedido, ou o próprio issuer num login do OIDC." }
+        scope:
+          type: array
+          items: { type: string }
+
+    AnswerConsentRequest:
+      type: object
+      additionalProperties: false
+      required: [accept]
+      properties:
+        accept: { type: boolean }
+
+    RedirectTo:
+      type: object
+      required: [redirect_to]
+      properties:
+        redirect_to:
+          type: string
+          format: uri
+          description: Para onde o frontend leva o navegador.

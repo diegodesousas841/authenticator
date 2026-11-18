@@ -1,0 +1,67 @@
+type: collection.insomnia.rest/5.0
+name: authenticator
+meta:
+  id: wrk_6de239a9b5db1e79578edf9088b7741e
+  created: 1794963076000
+  modified: 1794963076000
+  description: Chamadas HTTP do cmd/api. Importe este arquivo no Insomnia.
+collection:
+  - name: Health
+    meta:
+      id: fld_9651282d0c640bfcd43ef26c512ba41c
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963076000
+      description: Sondas de liveness e readiness do cmd/api.
+    children:
+      - url: "{{ _.base_url }}/healthz"
+        name: Liveness (healthz)
+        meta:
+          id: req_2d427c15f263b31074fd155fcbf3f0b2
+          created: 1794963076000
+          modified: 1794963076000
+          isPrivate: false
+          description: Responde 200 enquanto o processo atende requisições.
+          sortKey: -1794963076000
+        method: GET
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+      - url: "{{ _.base_url }}/readyz"
+        name: Readiness (readyz)
+        meta:
+          id: req_8255268e1c71e981c59000360b1a4429
+          created: 1794963076000
+          modified: 1794963076000
+          isPrivate: false
+          description: Responde 200 quando o banco responde ao ping e 503 quando não.
+          sortKey: -1794963075000
+        method: GET
+        settings:
+          renderRequestBody: true
+          encodeUrl: true
+          followRedirects: global
+          cookies:
+            send: true
+            store: true
+          rebuildPath: true
+cookieJar:
+  name: Default Jar
+  meta:
+    id: jar_6503460fa096fe1772fcf092363348d8
+    created: 1794963076000
+    modified: 1794963076000
+environments:
+  name: Base Environment
+  meta:
+    id: env_b6319fcae567c1e9ff45e7b9c48f985f
+    created: 1794963076000
+    modified: 1794963076000
+    isPrivate: false
+  data:
+    base_url: http://localhost:8080

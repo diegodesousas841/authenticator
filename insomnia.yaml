@@ -6,50 +6,1522 @@ meta:
   modified: 1794963076000
   description: Chamadas HTTP do cmd/api. Importe este arquivo no Insomnia.
 collection:
-  - name: Health
+- name: Health
+  meta:
+    id: fld_9651282d0c640bfcd43ef26c512ba41c
+    created: 1794963076000
+    modified: 1794963076000
+    sortKey: -1794963076000
+    description: Sondas de liveness e readiness do cmd/api.
+  children:
+  - url: "{{ _.base_url }}/healthz"
+    name: Liveness (healthz)
     meta:
-      id: fld_9651282d0c640bfcd43ef26c512ba41c
+      id: req_2d427c15f263b31074fd155fcbf3f0b2
       created: 1794963076000
       modified: 1794963076000
       sortKey: -1794963076000
-      description: Sondas de liveness e readiness do cmd/api.
+      description: Responde 200 enquanto o processo atende requisições.
+      isPrivate: false
+    method: GET
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - url: "{{ _.base_url }}/readyz"
+    name: Readiness (readyz)
+    meta:
+      id: req_8255268e1c71e981c59000360b1a4429
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963075000
+      description: Responde 200 quando o banco responde ao ping e 503 quando não.
+      isPrivate: false
+    method: GET
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+- name: Admin
+  meta:
+    id: fld_e3afed0047b08059d0fada10f400c1e5
+    created: 1794963076000
+    modified: 1794963076000
+    sortKey: -1794963075000
+    description: |-
+      API de administração (ADR 0011). Toda rota exige o access token da API admin do tenant de sistema, que fica em `admin_token`.
+
+      1. Rode o `cmd/admin bootstrap` uma vez e copie o `client_id` e o `client_secret` impressos para `admin_client_id` e `admin_client_secret` no ambiente.
+      2. Rode **Token da API admin**: o script guarda o token em `admin_token`. Ele vence; quando a API responder 401, rode de novo.
+  children:
+  - url: "{{ _.base_url }}/t/{{ _.system_slug }}/token"
+    name: Token da API admin
+    meta:
+      id: req_341cfa5084c3dd7d24192b65253b4964
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963076000
+      description: client_credentials do client `Automação` do tenant de sistema, para a API admin.
+      isPrivate: false
+    method: POST
+    body:
+      mimeType: application/x-www-form-urlencoded
+      params:
+      - name: grant_type
+        value: client_credentials
+      - name: resource
+        value: "{{ _.admin_audience }}"
+    headers:
+    - name: Content-Type
+      value: application/x-www-form-urlencoded
+    authentication:
+      type: basic
+      username: "{{ _.admin_client_id }}"
+      password: "{{ _.admin_client_secret }}"
+    scripts:
+      preRequest: ''
+      afterResponse: |-
+        // Guarda no ambiente o que as próximas chamadas usam.
+        const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+        const values = {
+          admin_token: body.access_token,
+        };
+        for (const [name, value] of Object.entries(values)) {
+          if (value) insomnia.collectionVariables.set(name, value);
+        }
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - name: Tenants
+    meta:
+      id: fld_88f318c6c0710d9305aa4c0a6f133086
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963075000
+      description: 'Tenants: cada um é um issuer próprio em `/t/<slug>`.'
     children:
-      - url: "{{ _.base_url }}/healthz"
-        name: Liveness (healthz)
-        meta:
-          id: req_2d427c15f263b31074fd155fcbf3f0b2
-          created: 1794963076000
-          modified: 1794963076000
-          isPrivate: false
-          description: Responde 200 enquanto o processo atende requisições.
-          sortKey: -1794963076000
-        method: GET
-        settings:
-          renderRequestBody: true
-          encodeUrl: true
-          followRedirects: global
-          cookies:
-            send: true
-            store: true
-          rebuildPath: true
-      - url: "{{ _.base_url }}/readyz"
-        name: Readiness (readyz)
-        meta:
-          id: req_8255268e1c71e981c59000360b1a4429
-          created: 1794963076000
-          modified: 1794963076000
-          isPrivate: false
-          description: Responde 200 quando o banco responde ao ping e 503 quando não.
-          sortKey: -1794963075000
-        method: GET
-        settings:
-          renderRequestBody: true
-          encodeUrl: true
-          followRedirects: global
-          cookies:
-            send: true
-            store: true
-          rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants"
+      name: Criar tenant
+      meta:
+        id: req_75753eda0d394ca263cb61b293457da7
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963076000
+        description: Cria o tenant de `slug` e guarda o id em `tenant_id`.
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "slug": "{{ _.slug }}",
+            "name": "Demo"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            tenant_id: body.id,
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants"
+      name: Listar tenants
+      meta:
+        id: req_94e8c9f3267f7799a0579b3946a58285
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963075000
+        description: Página de tenants em ordem de slug. `after` é o slug do último da página anterior (o `next` da resposta).
+        isPrivate: false
+      method: GET
+      parameters:
+      - name: limit
+        value: '20'
+        disabled: true
+      - name: after
+        value: ''
+        disabled: true
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}"
+      name: Buscar tenant
+      meta:
+        id: req_d426f1a61e903886320411506fa9804a
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963074000
+        isPrivate: false
+      method: GET
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}"
+      name: Renomear tenant
+      meta:
+        id: req_32a75f9db7082a5e968f949975338283
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963073000
+        isPrivate: false
+      method: PATCH
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "name": "Demo S.A."
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/disable"
+      name: Desativar tenant
+      meta:
+        id: req_a195bfed4b6b174591cee34c27a0bcfb
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963072000
+        description: Um tenant desativado não emite tokens. Rode **Ativar tenant** para voltar.
+        isPrivate: false
+      method: POST
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/enable"
+      name: Ativar tenant
+      meta:
+        id: req_641733cacb0d793af0e52c7c93626ffa
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963071000
+        isPrivate: false
+      method: POST
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+  - name: Chaves de assinatura
+    meta:
+      id: fld_82cf3eaab5ab24260fd8140a9c040266
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963074000
+      description: Chaves que assinam os tokens do tenant.
+    children:
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/keys"
+      name: Rotacionar chave
+      meta:
+        id: req_59a5b51058fb91a0f6a076f74c9ff748
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963076000
+        description: Cria uma chave nova. A primeira do tenant assina na hora; as seguintes, só depois do prazo de ativação. Sem chave, o tenant não emite tokens.
+        isPrivate: false
+      method: POST
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/keys"
+      name: Listar chaves
+      meta:
+        id: req_c004838ed778b349dc7194c51d4c7369
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963075000
+        isPrivate: false
+      method: GET
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+  - name: Usuários
+    meta:
+      id: fld_5b6325881fa7bc7c5a7544131d6f7e3c
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963073000
+      description: Usuários do tenant, que entram pelo login do issuer.
+    children:
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/users"
+      name: Cadastrar usuário
+      meta:
+        id: req_561304333999aad0e78d781ed670fb01
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963076000
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "email": "{{ _.user_email }}",
+            "name": "Ana",
+            "password": "{{ _.user_password }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            user_id: body.id,
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/users"
+      name: Listar usuários
+      meta:
+        id: req_b1665bd8c8ba7a56420b6d28fa82be04
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963075000
+        isPrivate: false
+      method: GET
+      parameters:
+      - name: limit
+        value: '20'
+        disabled: true
+      - name: after
+        value: ''
+        disabled: true
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/users/{{ _.user_id }}"
+      name: Buscar usuário
+      meta:
+        id: req_4ab16e40276865a83116ca336257aa6b
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963074000
+        isPrivate: false
+      method: GET
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+  - name: APIs e permissões
+    meta:
+      id: fld_6970332c14cc009751fa7de87cacd99a
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963072000
+      description: APIs (resource servers) do tenant e as permissões de cada uma.
+    children:
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/apis"
+      name: Criar API
+      meta:
+        id: req_3f905a7f2cc8770138529d359e62663c
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963076000
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "audience": "{{ _.api_audience }}",
+            "name": "Billing",
+            "permissions": [
+              "invoices:read",
+              "invoices:write"
+            ]
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            api_id: body.id,
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/apis"
+      name: Listar APIs
+      meta:
+        id: req_a0b610d837cd8b37789828e3265e4d78
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963075000
+        isPrivate: false
+      method: GET
+      parameters:
+      - name: limit
+        value: '20'
+        disabled: true
+      - name: after
+        value: ''
+        disabled: true
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/apis/{{ _.api_id }}"
+      name: Buscar API
+      meta:
+        id: req_95f43d9d0fc6d2758e20c0761c7eddc2
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963074000
+        isPrivate: false
+      method: GET
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/apis/{{ _.api_id }}/permissions"
+      name: Adicionar permissões
+      meta:
+        id: req_d5b0ca5d0e9130a0fa939bdd4da4c1f4
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963073000
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "permissions": [
+              "invoices:delete"
+            ]
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+  - name: Clients
+    meta:
+      id: fld_f909896a2bdc5e82197f66bccb794acd
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963071000
+      description: Clients OAuth do tenant. O segredo de um client confidential só aparece ao criar e ao rotacionar.
+    children:
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/clients"
+      name: Criar client
+      meta:
+        id: req_e7905e49b4ea248d5350bf5bb5559730
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963076000
+        description: "`type` é `confidential` ou `public`. Guarda o id e o segredo em `client_id` e `client_secret`."
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "name": "Portal",
+            "type": "confidential",
+            "grant_types": [
+              "authorization_code",
+              "refresh_token",
+              "client_credentials"
+            ],
+            "redirect_uris": [
+              "{{ _.redirect_uri }}"
+            ],
+            "allowed_scopes": [
+              {
+                "api_id": "{{ _.api_id }}",
+                "permission": "invoices:read"
+              }
+            ],
+            "default_scopes": [
+              {
+                "api_id": "{{ _.api_id }}",
+                "permission": "invoices:read"
+              }
+            ]
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            client_id: body.id,
+            client_secret: body.client_secret,
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/clients"
+      name: Listar clients
+      meta:
+        id: req_475fd4bfbd5d15a0078e5391c70a6979
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963075000
+        isPrivate: false
+      method: GET
+      parameters:
+      - name: limit
+        value: '20'
+        disabled: true
+      - name: after
+        value: ''
+        disabled: true
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/clients/{{ _.client_id }}"
+      name: Buscar client
+      meta:
+        id: req_fcec9007842f25e747a13ef755bc1dde
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963074000
+        isPrivate: false
+      method: GET
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/clients/{{ _.client_id }}"
+      name: Atualizar client
+      meta:
+        id: req_36f2b552b91e74386553358d041914a2
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963073000
+        description: 'O corpo é o estado editável inteiro: o que ficar de fora sai do client. Tipo e grants não mudam.'
+        isPrivate: false
+      method: PUT
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "name": "Portal do cliente",
+            "redirect_uris": [
+              "{{ _.redirect_uri }}"
+            ],
+            "allowed_scopes": [
+              {
+                "api_id": "{{ _.api_id }}",
+                "permission": "invoices:read"
+              }
+            ],
+            "default_scopes": [
+              {
+                "api_id": "{{ _.api_id }}",
+                "permission": "invoices:read"
+              }
+            ]
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/clients/{{ _.client_id }}/secret"
+      name: Rotacionar segredo
+      meta:
+        id: req_54c3c439c8dbb331e4193aaa408acd7f
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963072000
+        description: O segredo anterior vale por `grace_seconds`. Sem corpo, vale o período de graça padrão.
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "grace_seconds": 3600
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            client_secret: body.client_secret,
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+  - name: Papéis
+    meta:
+      id: fld_d93ce5028d113a47b3b02707a97182c1
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963070000
+      description: 'Papéis (RBAC): conjuntos de permissões atribuídos a usuários e clients.'
+    children:
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/roles"
+      name: Criar papel
+      meta:
+        id: req_b8759984f99310b709aa393209c5d88e
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963076000
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "name": "Financeiro",
+            "permissions": [
+              {
+                "api_id": "{{ _.api_id }}",
+                "permission": "invoices:read"
+              }
+            ]
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            role_id: body.id,
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/roles"
+      name: Listar papéis
+      meta:
+        id: req_4f43b863ae17b0c07cab47f0e073c4a5
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963075000
+        isPrivate: false
+      method: GET
+      parameters:
+      - name: limit
+        value: '20'
+        disabled: true
+      - name: after
+        value: ''
+        disabled: true
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/roles/{{ _.role_id }}"
+      name: Buscar papel
+      meta:
+        id: req_52e6961098c2634cad063ccce1e02573
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963074000
+        isPrivate: false
+      method: GET
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/roles/{{ _.role_id }}"
+      name: Atualizar papel
+      meta:
+        id: req_7bdf5bc1b092def9a8da623d0b7a756a
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963073000
+        isPrivate: false
+      method: PUT
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "name": "Financeiro",
+            "permissions": [
+              {
+                "api_id": "{{ _.api_id }}",
+                "permission": "invoices:read"
+              },
+              {
+                "api_id": "{{ _.api_id }}",
+                "permission": "invoices:write"
+              }
+            ]
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/roles/{{ _.role_id }}/subjects/user/{{ _.user_id }}"
+      name: Atribuir papel ao usuário
+      meta:
+        id: req_38ff1766f8481a8fb8d8ec9a7bc816b3
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963072000
+        isPrivate: false
+      method: PUT
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/roles/{{ _.role_id }}/subjects/client/{{ _.client_id }}"
+      name: Atribuir papel ao client
+      meta:
+        id: req_831fd3a28fec3b812ed2afffd3528fa0
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963071000
+        isPrivate: false
+      method: PUT
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/subjects/user/{{ _.user_id }}/roles"
+      name: Papéis do usuário
+      meta:
+        id: req_c2a50f8e7a40491f040aaddf39d3acb3
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963070000
+        isPrivate: false
+      method: GET
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/admin/tenants/{{ _.tenant_id }}/access/roles/{{ _.role_id }}/subjects/user/{{ _.user_id }}"
+      name: Remover papel do usuário
+      meta:
+        id: req_cd44594bae5ea00c93f9a4e85607b677
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963069000
+        isPrivate: false
+      method: DELETE
+      authentication:
+        type: bearer
+        token: "{{ _.admin_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+- name: Issuer
+  meta:
+    id: fld_51360304ea03557e79bdf5ff9cd2e234
+    created: 1794963076000
+    modified: 1794963076000
+    sortKey: -1794963074000
+    description: Rotas públicas do issuer do tenant `slug` (ADR 0007), sem o token admin. Os clients se autenticam com `client_id` e `client_secret`.
+  children:
+  - name: Descoberta
+    meta:
+      id: fld_10d664040f024859092b502166e294d3
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963076000
+      description: Metadados do issuer, que um client OIDC lê sozinho.
+    children:
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/.well-known/openid-configuration"
+      name: Discovery (OIDC)
+      meta:
+        id: req_912f8fb955f8cc115810989181255ef6
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963076000
+        isPrivate: false
+      method: GET
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/jwks.json"
+      name: JWKS
+      meta:
+        id: req_0f5ee066bf24904969d575926290261b
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963075000
+        description: Chaves públicas que validam os tokens do issuer.
+        isPrivate: false
+      method: GET
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+  - url: "{{ _.base_url }}/t/{{ _.slug }}/token"
+    name: Token (client_credentials)
+    meta:
+      id: req_dd567cd78976efe49023e0995ddd3fb7
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963075000
+      description: Token do client em nome dele mesmo, para a API de `resource`. O client precisa de um papel com a permissão.
+      isPrivate: false
+    method: POST
+    body:
+      mimeType: application/x-www-form-urlencoded
+      params:
+      - name: grant_type
+        value: client_credentials
+      - name: resource
+        value: "{{ _.api_audience }}"
+    headers:
+    - name: Content-Type
+      value: application/x-www-form-urlencoded
+    authentication:
+      type: basic
+      username: "{{ _.client_id }}"
+      password: "{{ _.client_secret }}"
+    scripts:
+      preRequest: ''
+      afterResponse: |-
+        // Guarda no ambiente o que as próximas chamadas usam.
+        const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+        const values = {
+          client_token: body.access_token,
+        };
+        for (const [name, value] of Object.entries(values)) {
+          if (value) insomnia.collectionVariables.set(name, value);
+        }
+    settings:
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - name: Login (authorization_code)
+    meta:
+      id: fld_bafa3ec78f4848933c928c6eb66b1c9f
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963074000
+      description: |-
+        Login de um usuário com PKCE, na ordem dos números. O frontend de login e consentimento (ADR 0010) é simulado pelas chamadas JSON, e os scripts levam o challenge, o verificador e o código de um passo ao outro.
+
+        Os redirecionamentos ficam desligados para ver o `Location`. O cookie do pedido, guardado no passo 1, precisa voltar nos passos de retomada: mantenha o cookie jar ligado.
+    children:
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/authorize"
+      name: 1. Authorize
+      meta:
+        id: req_62ee8495410aa06be1cd8191da008664
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963076000
+        description: 302 para a página de login, com o `login_challenge`. Sem `resource`, o token é do próprio issuer e abre o `/userinfo`.
+        isPrivate: false
+      method: GET
+      parameters:
+      - name: response_type
+        value: code
+      - name: client_id
+        value: "{{ _.client_id }}"
+      - name: redirect_uri
+        value: "{{ _.redirect_uri }}"
+      - name: scope
+        value: openid profile email
+      - name: state
+        value: xyz
+      - name: nonce
+        value: n-0S6
+      - name: code_challenge
+        value: "{{ _.code_challenge }}"
+      - name: code_challenge_method
+        value: S256
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const param = (url, name) => {
+            const m = new RegExp('[?&]' + name + '=([^&#]*)').exec(url || '');
+            return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : undefined;
+          };
+          const header = insomnia.response.headers.get('Location') || insomnia.response.headers.get('location');
+          const location = typeof header === 'string' ? header : header && header.value;
+          const values = {
+            login_challenge: param(location, 'login_challenge'),
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: 'off'
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/login-requests/{{ _.login_challenge }}"
+      name: 2. Pedido de login
+      meta:
+        id: req_b57d7ff872c6dceadf2b3171a5b28787
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963075000
+        isPrivate: false
+      method: GET
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/login-requests/{{ _.login_challenge }}"
+      name: 3. Aceitar login
+      meta:
+        id: req_9333e920eb4f7c5db4ec88f01fc90f14
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963074000
+        description: Confere e-mail e senha. O `redirect_to` leva o navegador de volta ao issuer com o `verifier`.
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "email": "{{ _.user_email }}",
+            "password": "{{ _.user_password }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const param = (url, name) => {
+            const m = new RegExp('[?&]' + name + '=([^&#]*)').exec(url || '');
+            return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : undefined;
+          };
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            verifier: param(body.redirect_to, 'verifier'),
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/authorize/resume"
+      name: 4. Retomar (vai ao consentimento)
+      meta:
+        id: req_9c2d0bb1064ab800b53f52f1fd4bb6e7
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963073000
+        description: 302 para a página de consentimento, com o `consent_challenge`.
+        isPrivate: false
+      method: GET
+      parameters:
+      - name: verifier
+        value: "{{ _.verifier }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const param = (url, name) => {
+            const m = new RegExp('[?&]' + name + '=([^&#]*)').exec(url || '');
+            return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : undefined;
+          };
+          const header = insomnia.response.headers.get('Location') || insomnia.response.headers.get('location');
+          const location = typeof header === 'string' ? header : header && header.value;
+          const values = {
+            consent_challenge: param(location, 'consent_challenge'),
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: 'off'
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/consent-requests/{{ _.consent_challenge }}"
+      name: 5. Pedido de consentimento
+      meta:
+        id: req_9f1cc877b3ad62245fa1056e9691b626
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963072000
+        isPrivate: false
+      method: GET
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/consent-requests/{{ _.consent_challenge }}"
+      name: 6. Aprovar consentimento
+      meta:
+        id: req_ad76f3ffc62da07e406ef62c31cffa8c
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963071000
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/json
+        text: |-
+          {
+            "accept": true
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const param = (url, name) => {
+            const m = new RegExp('[?&]' + name + '=([^&#]*)').exec(url || '');
+            return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : undefined;
+          };
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            verifier: param(body.redirect_to, 'verifier'),
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/authorize/resume"
+      name: 7. Retomar (devolve o código)
+      meta:
+        id: req_d693e0037156c20110b3ee5424f330ae
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963070000
+        description: 302 para o `redirect_uri` do client, com o `code`.
+        isPrivate: false
+      method: GET
+      parameters:
+      - name: verifier
+        value: "{{ _.verifier }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const param = (url, name) => {
+            const m = new RegExp('[?&]' + name + '=([^&#]*)').exec(url || '');
+            return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : undefined;
+          };
+          const header = insomnia.response.headers.get('Location') || insomnia.response.headers.get('location');
+          const location = typeof header === 'string' ? header : header && header.value;
+          const values = {
+            code: param(location, 'code'),
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: 'off'
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/token"
+      name: 8. Token (authorization_code)
+      meta:
+        id: req_f03e0161365dc1bc55c2fd0b74d17d7f
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963069000
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/x-www-form-urlencoded
+        params:
+        - name: grant_type
+          value: authorization_code
+        - name: code
+          value: "{{ _.code }}"
+        - name: redirect_uri
+          value: "{{ _.redirect_uri }}"
+        - name: code_verifier
+          value: "{{ _.code_verifier }}"
+      headers:
+      - name: Content-Type
+        value: application/x-www-form-urlencoded
+      authentication:
+        type: basic
+        username: "{{ _.client_id }}"
+        password: "{{ _.client_secret }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            access_token: body.access_token,
+            refresh_token: body.refresh_token,
+            id_token: body.id_token,
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+  - name: Tokens do usuário
+    meta:
+      id: fld_92f637e791d3305bacc5249758657f16
+      created: 1794963076000
+      modified: 1794963076000
+      sortKey: -1794963073000
+      description: Chamadas com os tokens do login. Rode o login antes.
+    children:
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/userinfo"
+      name: Userinfo (GET)
+      meta:
+        id: req_b3fc65da0d410e6bf5a7824d2355a4fb
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963076000
+        isPrivate: false
+      method: GET
+      authentication:
+        type: bearer
+        token: "{{ _.access_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/userinfo"
+      name: Userinfo (POST)
+      meta:
+        id: req_082ec1dc3663e02e3f7a8b870b1259b0
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963075000
+        isPrivate: false
+      method: POST
+      authentication:
+        type: bearer
+        token: "{{ _.access_token }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/introspect"
+      name: Introspect
+      meta:
+        id: req_01d046bdb93706610e673a9337dc40c6
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963074000
+        description: 'Descreve o token (RFC 7662). `active: false` quando ele não vale.'
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/x-www-form-urlencoded
+        params:
+        - name: token
+          value: "{{ _.access_token }}"
+      headers:
+      - name: Content-Type
+        value: application/x-www-form-urlencoded
+      authentication:
+        type: basic
+        username: "{{ _.client_id }}"
+        password: "{{ _.client_secret }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/token"
+      name: Token (refresh_token)
+      meta:
+        id: req_56e5a1010fd9836081b1e9e84d408027
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963073000
+        description: Troca o refresh token por um par novo. O anterior deixa de valer.
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/x-www-form-urlencoded
+        params:
+        - name: grant_type
+          value: refresh_token
+        - name: refresh_token
+          value: "{{ _.refresh_token }}"
+      headers:
+      - name: Content-Type
+        value: application/x-www-form-urlencoded
+      authentication:
+        type: basic
+        username: "{{ _.client_id }}"
+        password: "{{ _.client_secret }}"
+      scripts:
+        preRequest: ''
+        afterResponse: |-
+          // Guarda no ambiente o que as próximas chamadas usam.
+          const body = insomnia.response.code < 300 ? insomnia.response.json() : {};
+          const values = {
+            access_token: body.access_token,
+            refresh_token: body.refresh_token,
+          };
+          for (const [name, value] of Object.entries(values)) {
+            if (value) insomnia.collectionVariables.set(name, value);
+          }
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
+    - url: "{{ _.base_url }}/t/{{ _.slug }}/revoke"
+      name: Revoke
+      meta:
+        id: req_c6fc8c16246584dbb4e6334f2bb25071
+        created: 1794963076000
+        modified: 1794963076000
+        sortKey: -1794963072000
+        description: Revoga o token (RFC 7009). Responde 200 mesmo sem o que revogar.
+        isPrivate: false
+      method: POST
+      body:
+        mimeType: application/x-www-form-urlencoded
+        params:
+        - name: token
+          value: "{{ _.refresh_token }}"
+      headers:
+      - name: Content-Type
+        value: application/x-www-form-urlencoded
+      authentication:
+        type: basic
+        username: "{{ _.client_id }}"
+        password: "{{ _.client_secret }}"
+      settings:
+        renderRequestBody: true
+        encodeUrl: true
+        followRedirects: global
+        cookies:
+          send: true
+          store: true
+        rebuildPath: true
 cookieJar:
   name: Default Jar
   meta:
@@ -65,3 +1537,29 @@ environments:
     isPrivate: false
   data:
     base_url: http://localhost:8080
+    system_slug: system
+    admin_audience: https://authenticator/admin
+    admin_client_id: ''
+    admin_client_secret: ''
+    admin_token: ''
+    slug: demo
+    tenant_id: ''
+    user_email: ana@demo.com
+    user_password: uma-senha-longa-de-verdade
+    user_id: ''
+    api_audience: https://billing.demo.com
+    api_id: ''
+    role_id: ''
+    client_id: ''
+    client_secret: ''
+    redirect_uri: https://app.demo.com/callback
+    code_verifier: insomnia-pkce-verifier-0123456789-abcdefghijklmnop
+    code_challenge: cv25yYKQ3zfCQwHy5PQLmqw61BpRyZpr0q-6FX364k0
+    login_challenge: ''
+    consent_challenge: ''
+    verifier: ''
+    code: ''
+    client_token: ''
+    access_token: ''
+    refresh_token: ''
+    id_token: ''

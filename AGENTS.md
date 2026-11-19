@@ -276,5 +276,5 @@ Como a `main` não tem proteção no GitHub (repositório privado no plano gratu
 
 - Os hooks precisam de `jq` e Docker no host. Se faltar algum, o hook avisa e não bloqueia.
 - Ao receber um pedido de mudança, o agente cria a branch antes de editar e entrega o trabalho como PR.
-- Crie a branch num comando separado do commit. O guard olha a branch atual, então `git switch -c x && git commit` na `main` é bloqueado.
+- Crie a branch num comando separado do commit. O guard olha a branch atual do repositório do comando (o do `git -C <dir>` ou, sem ele, o diretório atual), então `git switch -c x && git commit` na `main` é bloqueado.
 - Não contorne as travas. Se uma delas estiver errando, corrija o hook num PR.
